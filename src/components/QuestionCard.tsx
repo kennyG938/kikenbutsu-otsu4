@@ -9,7 +9,8 @@ import {
   NotebookPen,
   XCircle,
 } from 'lucide-react';
-import { Question, StudyGuideSection, SUBJECT_META } from '../types';
+import { AiQaEntry, Question, StudyGuideSection, SUBJECT_META } from '../types';
+import { QuestionAiTutor } from './QuestionAiTutor';
 
 interface QuestionCardProps {
   question: Question;
@@ -20,6 +21,9 @@ interface QuestionCardProps {
   selectedChoice: number | null;
   isDynamic?: boolean;
   relatedGuide?: StudyGuideSection;
+  aiQaEntries?: AiQaEntry[];
+  onAddAiQaEntry?: (questionText: string, answerText: string) => void;
+  onDeleteAiQaEntry?: (id: string) => void;
   onOpenGuide?: (guideId: string) => void;
   onSelectChoice: (choiceIndex: number) => void;
   onGiveUp?: () => void;
@@ -38,6 +42,9 @@ export function QuestionCard({
   selectedChoice,
   isDynamic = false,
   relatedGuide,
+  aiQaEntries,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
   onOpenGuide,
   onSelectChoice,
   onGiveUp,
@@ -274,6 +281,17 @@ export function QuestionCard({
           </div>
         )}
       </article>
+
+      {/* AIに質問（解答後に表示） */}
+      {answered && onAddAiQaEntry && onDeleteAiQaEntry && (
+        <QuestionAiTutor
+          question={question}
+          selectedChoice={selectedChoice}
+          entries={aiQaEntries ?? []}
+          onAddEntry={onAddAiQaEntry}
+          onDeleteEntry={onDeleteAiQaEntry}
+        />
+      )}
 
       {/* 次へボタン */}
       {answered && (

@@ -1003,7 +1003,15 @@ function StudyGuideView({
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
                 {aiQaHistory.map((entry) => {
-                  const targetGuide = guides.find((g) => g.id === entry.guideId);
+                  const isQuestionEntry = entry.guideId.startsWith('question:');
+                  const targetQuestion = isQuestionEntry
+                    ? questions.find((q) => `question:${q.id}` === entry.guideId)
+                    : undefined;
+                  const targetGuide = isQuestionEntry
+                    ? targetQuestion?.guideId
+                      ? guides.find((g) => g.id === targetQuestion.guideId)
+                      : undefined
+                    : guides.find((g) => g.id === entry.guideId);
                   const isOpen = openQaId === entry.id;
                   return (
                     <div
@@ -1018,7 +1026,15 @@ function StudyGuideView({
                         >
                           <div className="flex-1 min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {targetGuide && (
+                              {isQuestionEntry && targetQuestion ? (
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                    SUBJECT_META[targetQuestion.subject].badgeClass
+                                  }`}
+                                >
+                                  問題演習（{SUBJECT_META[targetQuestion.subject].shortName}）
+                                </span>
+                              ) : targetGuide ? (
                                 <span
                                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                     SUBJECT_META[targetGuide.subject].badgeClass
@@ -1026,7 +1042,7 @@ function StudyGuideView({
                                 >
                                   {SUBJECT_META[targetGuide.subject].shortName} 第{targetGuide.chapter}章
                                 </span>
-                              )}
+                              ) : null}
                               <span className="text-[10px] text-slate-400">
                                 {formatDateTime(entry.createdAt)}
                               </span>

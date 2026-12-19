@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bookmark, BookmarkCheck, CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
-import { AppTab, Question, StudyGuideSection, SUBJECT_META } from '../types';
+import { AiQaEntry, AppTab, Question, StudyGuideSection, SUBJECT_META } from '../types';
 import { shuffleArray, shuffleQuestionChoices } from '../utils/exam';
 import { QuestionCard } from './QuestionCard';
 
@@ -13,6 +13,9 @@ interface WeakReviewProps {
   bookmarkedIds: string[];
   bookmarks: Record<string, boolean>;
   memos: Record<string, string>;
+  aiQaHistory: AiQaEntry[];
+  onAddAiQaEntry: (guideId: string, question: string, answer: string) => void;
+  onDeleteAiQaEntry: (id: string) => void;
   onRecordAnswer: (questionId: string, isCorrect: boolean) => void;
   onToggleBookmark: (questionId: string) => void;
   onSaveMemo: (questionId: string, text: string) => void;
@@ -27,6 +30,9 @@ export function WeakReview({
   bookmarkedIds,
   bookmarks,
   memos,
+  aiQaHistory,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
   onRecordAnswer,
   onToggleBookmark,
   onSaveMemo,
@@ -98,6 +104,8 @@ export function WeakReview({
 
     const q = sessionList[currentIndex];
     const relatedGuide = q.guideId ? guides.find((g) => g.id === q.guideId) : undefined;
+    const qaKey = `question:${q.id}`;
+    const currentQaEntries = aiQaHistory.filter((e) => e.guideId === qaKey);
     return (
       <div className="space-y-3">
         <button
@@ -115,6 +123,9 @@ export function WeakReview({
           memo={memos[q.id] ?? ''}
           selectedChoice={selectedChoice}
           relatedGuide={relatedGuide}
+          aiQaEntries={currentQaEntries}
+          onAddAiQaEntry={(qText, aText) => onAddAiQaEntry(qaKey, qText, aText)}
+          onDeleteAiQaEntry={onDeleteAiQaEntry}
           onOpenGuide={onOpenGuide}
           onSelectChoice={(idx) => {
             if (selectedChoice !== null) return;

@@ -126,6 +126,9 @@ export function App() {
           records={store.data.records}
           bookmarks={store.data.bookmarks}
           memos={store.data.memos}
+          aiQaHistory={store.data.aiQaHistory}
+          onAddAiQaEntry={store.addAiQaEntry}
+          onDeleteAiQaEntry={store.deleteAiQaEntry}
           initialSubject={pendingSubject}
           onClearInitialSubject={() => setPendingSubject(null)}
           initialGuideId={pendingGuideForPractice}
@@ -158,6 +161,9 @@ export function App() {
           bookmarkedIds={store.bookmarkedIds}
           bookmarks={store.data.bookmarks}
           memos={store.data.memos}
+          aiQaHistory={store.data.aiQaHistory}
+          onAddAiQaEntry={store.addAiQaEntry}
+          onDeleteAiQaEntry={store.deleteAiQaEntry}
           onRecordAnswer={store.recordAnswer}
           onToggleBookmark={store.toggleBookmark}
           onSaveMemo={store.saveMemo}

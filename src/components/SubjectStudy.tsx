@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
+  AiQaEntry,
   Question,
   QuestionRecord,
   StudyGuideSection,
@@ -36,6 +37,9 @@ interface SubjectStudyProps {
   records: Record<string, QuestionRecord>;
   bookmarks: Record<string, boolean>;
   memos: Record<string, string>;
+  aiQaHistory: AiQaEntry[];
+  onAddAiQaEntry: (guideId: string, question: string, answer: string) => void;
+  onDeleteAiQaEntry: (id: string) => void;
   initialSubject?: SubjectId | null;
   onClearInitialSubject?: () => void;
   initialGuideId?: string | null;
@@ -53,6 +57,9 @@ export function SubjectStudy({
   records,
   bookmarks,
   memos,
+  aiQaHistory,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
   initialSubject,
   onClearInitialSubject,
   initialGuideId,
@@ -182,6 +189,10 @@ export function SubjectStudy({
     const relatedGuide = currentQuestion.guideId
       ? guides.find((g) => g.id === currentQuestion.guideId)
       : undefined;
+    const qaKey = isDynamicQuestionId(currentQuestion.id)
+      ? currentQuestion.guideId ?? 'guide-law-02'
+      : `question:${currentQuestion.id}`;
+    const currentQaEntries = aiQaHistory.filter((e) => e.guideId === qaKey);
 
     return (
       <div className="space-y-3">
@@ -210,6 +221,9 @@ export function SubjectStudy({
           selectedChoice={selectedChoice}
           isDynamic={isDynamicQuestionId(currentQuestion.id)}
           relatedGuide={relatedGuide}
+          aiQaEntries={currentQaEntries}
+          onAddAiQaEntry={(qText, aText) => onAddAiQaEntry(qaKey, qText, aText)}
+          onDeleteAiQaEntry={onDeleteAiQaEntry}
           onOpenGuide={onOpenGuide}
           onSelectChoice={(idx) => {
             if (selectedChoice !== null) return;
