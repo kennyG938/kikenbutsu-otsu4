@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -391,6 +391,36 @@ function StudyGuideView({
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
   const [showAllQa, setShowAllQa] = useState(false);
   const [openQaId, setOpenQaId] = useState<string | null>(null);
+  const [selectedSnippet, setSelectedSnippet] = useState('');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const id = window.setTimeout(() => setToastMessage(null), 2200);
+    return () => window.clearTimeout(id);
+  }, [toastMessage]);
+
+  useEffect(() => {
+    if (!activeGuideId) {
+      setSelectedSnippet('');
+      return;
+    }
+    const handleSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const text = sel.toString().trim();
+      if (!text) return;
+      const anchorNode = sel.anchorNode;
+      if (articleRef.current && anchorNode && articleRef.current.contains(anchorNode)) {
+        if (text.length <= 40) {
+          setSelectedSnippet(text);
+        }
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+  }, [activeGuideId]);
 
   useEffect(() => {
     if (!initialGuideId) return;
@@ -466,6 +496,7 @@ function StudyGuideView({
     setEditingRedSheet(false);
     setNewWord('');
     setEditorNotice(null);
+    setSelectedSnippet('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -512,6 +543,9 @@ function StudyGuideView({
       });
       setNewWord('');
       setEditorNotice(`「${word}」を追加しました。`);
+      setToastMessage(`「${word}」を赤シートに追加しました`);
+      setSelectedSnippet('');
+      window.getSelection()?.removeAllRanges();
     };
 
     const removeAddedWord = (word: string) => {
@@ -532,9 +566,9 @@ function StudyGuideView({
     };
 
     const addSelectedText = () => {
-      const selected = window.getSelection()?.toString().trim() ?? '';
+      const selected = window.getSelection()?.toString().trim() || selectedSnippet;
       if (!selected) {
-        setEditorNotice('本文の文字を選択してから押してください。');
+        setEditorNotice('本文の文字を長押し選択してから押してください。');
         return;
       }
       if (selected.length > 40) {
@@ -635,10 +669,13 @@ function StudyGuideView({
 
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={addSelectedText}
-              className="w-full py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition"
+              className="w-full py-2 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition truncate"
             >
-              本文で選択中の文字を赤シートに追加
+              {selectedSnippet
+                ? `選択中「${selectedSnippet}」を赤シートに追加`
+                : '本文で選択中の文字を赤シートに追加'}
             </button>
 
             {editorNotice && (
@@ -696,7 +733,10 @@ function StudyGuideView({
         )}
 
         {/* 単元本文カード */}
-        <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-5">
+        <article
+          ref={articleRef}
+          className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-5"
+        >
           <header className="space-y-2 border-b border-slate-100 pb-3.5">
             <div className="flex items-center gap-2">
               <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${meta.badgeClass}`}>
@@ -878,6 +918,43 @@ function StudyGuideView({
             </div>
           );
         })()}
+
+        {/* スマホ親指操作用：選択テキストを赤シートに追加するフローティングバー */}
+        {selectedSnippet && (
+          <div className="fixed bottom-[64px] inset-x-0 z-40 px-4 pointer-events-none">
+            <div className="max-w-lg mx-auto bg-slate-900 text-white rounded-2xl shadow-lg p-2.5 flex items-center gap-2 pointer-events-auto border border-slate-700">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={addSelectedText}
+                className="flex-1 min-w-0 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="truncate">「{selectedSnippet}」を赤シートに追加</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSnippet('');
+                  window.getSelection()?.removeAllRanges();
+                }}
+                aria-label="閉じる"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 追加完了トースト */}
+        {toastMessage && !selectedSnippet && (
+          <div className="fixed bottom-[72px] inset-x-0 z-40 px-4 pointer-events-none">
+            <div className="max-w-sm mx-auto bg-emerald-600 text-white text-xs font-bold text-center py-2.5 px-4 rounded-full shadow-lg">
+              {toastMessage}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
