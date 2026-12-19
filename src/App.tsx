@@ -100,6 +100,8 @@ export function App() {
           questions={questions}
           completedGuides={store.data.completedGuides}
           onToggleGuideCompleted={store.toggleGuideCompleted}
+          redSheetConfigs={store.data.redSheetConfigs}
+          onUpdateRedSheetConfig={store.updateRedSheetConfig}
           mode={studyHubMode}
           onModeChange={setStudyHubMode}
           onPracticeSubject={handlePracticeSubject}

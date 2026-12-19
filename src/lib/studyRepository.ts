@@ -1,4 +1,5 @@
 import {
+  GuideRedSheetConfig,
   MockExamResult,
   QuestionRecord,
   StudyStoreData,
@@ -39,42 +40,54 @@ interface MockExamRow {
   question_ids: string[] | null;
 }
 
+interface RedSheetRow {
+  guide_id: string;
+  added_words: string[] | null;
+  removed_words: string[] | null;
+}
+
 export async function fetchStudyData(): Promise<StudyStoreData | null> {
   if (!supabase) return null;
 
-  const [recordsRes, bookmarksRes, memosRes, guidesRes, examsRes] = await Promise.all([
-    supabase
-      .from('question_records')
-      .select('question_id, attempts, correct_count, last_correct, last_answered_at')
-      .eq('profile_id', PROFILE_ID),
-    supabase
-      .from('bookmarks')
-      .select('question_id')
-      .eq('profile_id', PROFILE_ID),
-    supabase
-      .from('memos')
-      .select('question_id, content')
-      .eq('profile_id', PROFILE_ID),
-    supabase
-      .from('completed_guides')
-      .select('guide_id')
-      .eq('profile_id', PROFILE_ID),
-    supabase
-      .from('mock_exam_results')
-      .select(
-        'id, taken_at, passed, total_correct, total_questions, elapsed_seconds, subject_scores, question_ids'
-      )
-      .eq('profile_id', PROFILE_ID)
-      .order('taken_at', { ascending: false })
-      .limit(20),
-  ]);
+  const [recordsRes, bookmarksRes, memosRes, guidesRes, examsRes, redSheetsRes] =
+    await Promise.all([
+      supabase
+        .from('question_records')
+        .select('question_id, attempts, correct_count, last_correct, last_answered_at')
+        .eq('profile_id', PROFILE_ID),
+      supabase
+        .from('bookmarks')
+        .select('question_id')
+        .eq('profile_id', PROFILE_ID),
+      supabase
+        .from('memos')
+        .select('question_id, content')
+        .eq('profile_id', PROFILE_ID),
+      supabase
+        .from('completed_guides')
+        .select('guide_id')
+        .eq('profile_id', PROFILE_ID),
+      supabase
+        .from('mock_exam_results')
+        .select(
+          'id, taken_at, passed, total_correct, total_questions, elapsed_seconds, subject_scores, question_ids'
+        )
+        .eq('profile_id', PROFILE_ID)
+        .order('taken_at', { ascending: false })
+        .limit(20),
+      supabase
+        .from('guide_red_sheets')
+        .select('guide_id, added_words, removed_words')
+        .eq('profile_id', PROFILE_ID),
+    ]);
 
   const firstError =
     recordsRes.error ||
     bookmarksRes.error ||
     memosRes.error ||
     guidesRes.error ||
-    examsRes.error;
+    examsRes.error ||
+    redSheetsRes.error;
   if (firstError) {
     throw new Error(firstError.message);
   }
@@ -126,6 +139,15 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
   }
   const recentMockQuestionIds = Array.from(recentSet).slice(0, 70);
 
+  const redSheetConfigs: Record<string, GuideRedSheetConfig> = {};
+  for (const row of (redSheetsRes.data ?? []) as RedSheetRow[]) {
+    const added = Array.isArray(row.added_words) ? row.added_words : [];
+    const removed = Array.isArray(row.removed_words) ? row.removed_words : [];
+    if (added.length > 0 || removed.length > 0) {
+      redSheetConfigs[row.guide_id] = { added, removed };
+    }
+  }
+
   return {
     records,
     bookmarks,
@@ -133,6 +155,7 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
     mockExams,
     completedGuides,
     recentMockQuestionIds,
+    redSheetConfigs,
   };
 }
 
@@ -242,6 +265,33 @@ export async function syncMockExamResult(
   if (error) throw new Error(error.message);
 }
 
+export async function syncRedSheetConfig(
+  guideId: string,
+  config: GuideRedSheetConfig
+): Promise<void> {
+  if (!supabase) return;
+  if (config.added.length === 0 && config.removed.length === 0) {
+    const { error } = await supabase
+      .from('guide_red_sheets')
+      .delete()
+      .eq('profile_id', PROFILE_ID)
+      .eq('guide_id', guideId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await supabase.from('guide_red_sheets').upsert(
+      {
+        profile_id: PROFILE_ID,
+        guide_id: guideId,
+        added_words: config.added,
+        removed_words: config.removed,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'profile_id,guide_id' }
+    );
+    if (error) throw new Error(error.message);
+  }
+}
+
 export async function clearRemoteStudyData(): Promise<void> {
   if (!supabase) return;
   const results = await Promise.all([
@@ -250,6 +300,7 @@ export async function clearRemoteStudyData(): Promise<void> {
     supabase.from('memos').delete().eq('profile_id', PROFILE_ID),
     supabase.from('completed_guides').delete().eq('profile_id', PROFILE_ID),
     supabase.from('mock_exam_results').delete().eq('profile_id', PROFILE_ID),
+    supabase.from('guide_red_sheets').delete().eq('profile_id', PROFILE_ID),
   ]);
   const firstError = results.find((r) => r.error)?.error;
   if (firstError) throw new Error(firstError.message);

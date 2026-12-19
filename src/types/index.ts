@@ -111,6 +111,11 @@ export interface MockExamResult {
   subjectScores: Record<SubjectId, SubjectExamScore>;
 }
 
+export interface GuideRedSheetConfig {
+  added: string[];
+  removed: string[];
+}
+
 export interface StudyStoreData {
   records: Record<string, QuestionRecord>;
   bookmarks: Record<string, boolean>;
@@ -118,6 +123,7 @@ export interface StudyStoreData {
   mockExams: MockExamResult[];
   completedGuides: Record<string, boolean>;
   recentMockQuestionIds: string[];
+  redSheetConfigs: Record<string, GuideRedSheetConfig>;
 }
 
 export interface SubjectStats {

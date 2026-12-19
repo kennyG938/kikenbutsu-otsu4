@@ -54,6 +54,16 @@ create table if not exists public.mock_exam_results (
 create index if not exists idx_mock_exam_results_profile_taken_at
   on public.mock_exam_results (profile_id, taken_at desc);
 
+-- 6. 要点テキストごとの赤シート単語カスタマイズ
+create table if not exists public.guide_red_sheets (
+  profile_id text not null default 'default',
+  guide_id text not null,
+  added_words text[] not null default '{}',
+  removed_words text[] not null default '{}',
+  updated_at timestamptz not null default now(),
+  primary key (profile_id, guide_id)
+);
+
 -- =====================================================================
 -- RLS（Row Level Security）設定
 -- ※ 個人専用・ログインなし運用のため anon ロールからの読み書きを許可しています。
@@ -66,6 +76,7 @@ alter table public.bookmarks enable row level security;
 alter table public.memos enable row level security;
 alter table public.completed_guides enable row level security;
 alter table public.mock_exam_results enable row level security;
+alter table public.guide_red_sheets enable row level security;
 
 create policy "Allow anon full access on question_records"
   on public.question_records for all to anon
@@ -85,4 +96,8 @@ create policy "Allow anon full access on completed_guides"
 
 create policy "Allow anon full access on mock_exam_results"
   on public.mock_exam_results for all to anon
+  using (true) with check (true);
+
+create policy "Allow anon full access on guide_red_sheets"
+  on public.guide_red_sheets for all to anon
   using (true) with check (true);

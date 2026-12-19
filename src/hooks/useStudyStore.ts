@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  GuideRedSheetConfig,
   MockExamResult,
   Question,
   QuestionRecord,
@@ -18,6 +19,7 @@ import {
   syncMemo,
   syncMockExamResult,
   syncQuestionRecord,
+  syncRedSheetConfig,
 } from '../lib/studyRepository';
 import { isDynamicQuestionId } from '../utils/exam';
 
@@ -30,6 +32,7 @@ const EMPTY_STORE: StudyStoreData = {
   mockExams: [],
   completedGuides: {},
   recentMockQuestionIds: [],
+  redSheetConfigs: {},
 };
 
 function loadStore(): StudyStoreData {
@@ -49,6 +52,10 @@ function loadStore(): StudyStoreData {
       recentMockQuestionIds: Array.isArray(parsed.recentMockQuestionIds)
         ? parsed.recentMockQuestionIds
         : [],
+      redSheetConfigs:
+        parsed.redSheetConfigs && typeof parsed.redSheetConfigs === 'object'
+          ? parsed.redSheetConfigs
+          : {},
     };
   } catch {
     return EMPTY_STORE;
@@ -69,6 +76,7 @@ function hasAnyData(data: StudyStoreData): boolean {
     Object.keys(data.bookmarks).length > 0 ||
     Object.keys(data.memos).length > 0 ||
     Object.keys(data.completedGuides).length > 0 ||
+    Object.keys(data.redSheetConfigs).length > 0 ||
     data.mockExams.length > 0
   );
 }
@@ -260,6 +268,29 @@ export function useStudyStore(questions: Question[]) {
     [runRemoteTask]
   );
 
+  const updateRedSheetConfig = useCallback(
+    (guideId: string, config: GuideRedSheetConfig) => {
+      const normalized: GuideRedSheetConfig = {
+        added: Array.from(new Set(config.added.map((w) => w.trim()).filter(Boolean))),
+        removed: Array.from(new Set(config.removed.map((w) => w.trim()).filter(Boolean))),
+      };
+      setData((prev) => {
+        const nextConfigs = { ...prev.redSheetConfigs };
+        if (normalized.added.length === 0 && normalized.removed.length === 0) {
+          delete nextConfigs[guideId];
+        } else {
+          nextConfigs[guideId] = normalized;
+        }
+        return {
+          ...prev,
+          redSheetConfigs: nextConfigs,
+        };
+      });
+      void runRemoteTask(() => syncRedSheetConfig(guideId, normalized));
+    },
+    [runRemoteTask]
+  );
+
   const resetAllData = useCallback(() => {
     setData(EMPTY_STORE);
     try {
@@ -352,6 +383,7 @@ export function useStudyStore(questions: Question[]) {
     saveMemo,
     addMockExamResult,
     toggleGuideCompleted,
+    updateRedSheetConfig,
     resetAllData,
   };
 }

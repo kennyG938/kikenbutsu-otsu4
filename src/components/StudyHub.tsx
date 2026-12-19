@@ -13,11 +13,15 @@ import {
   EyeOff,
   HelpCircle,
   Lightbulb,
+  Pencil,
+  Plus,
+  RotateCcw,
   Search,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  GuideRedSheetConfig,
   Question,
   StudyGuideSection,
   StudyGuideTable,
@@ -43,6 +47,8 @@ interface StudyHubProps {
   questions: Question[];
   completedGuides: Record<string, boolean>;
   onToggleGuideCompleted: (guideId: string) => void;
+  redSheetConfigs: Record<string, GuideRedSheetConfig>;
+  onUpdateRedSheetConfig: (guideId: string, config: GuideRedSheetConfig) => void;
   mode: StudyHubMode;
   onModeChange: (mode: StudyHubMode) => void;
   onPracticeSubject: (subject: SubjectId) => void;
@@ -51,26 +57,117 @@ interface StudyHubProps {
   onClearInitialGuide?: () => void;
 }
 
-/** `{{重要語句}}` を赤シート対応テキストに変換する */
+const EMPTY_RED_SHEET: GuideRedSheetConfig = { added: [], removed: [] };
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractPresetWords(guide: StudyGuideSection): string[] {
+  const words: string[] = [];
+  const collect = (text: string) => {
+    const matches = text.match(/\{\{([^}]+)\}\}/g);
+    if (!matches) return;
+    for (const m of matches) {
+      words.push(m.slice(2, -2));
+    }
+  };
+  for (const p of guide.points) collect(p);
+  if (guide.table) {
+    for (const row of guide.table.rows) {
+      for (const cell of row) collect(cell);
+    }
+  }
+  if (guide.subsections) {
+    for (const sub of guide.subsections) {
+      for (const p of sub.points) collect(p);
+      if (sub.table) {
+        for (const row of sub.table.rows) {
+          for (const cell of row) collect(cell);
+        }
+      }
+    }
+  }
+  return Array.from(new Set(words));
+}
+
+function renderCustomMaskedSegment(
+  segment: string,
+  addedWords: string[],
+  redSheet: boolean,
+  revealedKeys: Set<string>,
+  keyPrefix: string,
+  onToggleKey: (key: string) => void
+) {
+  if (addedWords.length === 0) return segment;
+  const sorted = [...addedWords].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(`(${sorted.map(escapeRegExp).join('|')})`, 'g');
+  const pieces = segment.split(pattern);
+  const addedSet = new Set(addedWords);
+  return pieces.map((piece, idx) => {
+    if (addedSet.has(piece)) {
+      const tokenKey = `${keyPrefix}-a-${idx}`;
+      const isHidden = redSheet && !revealedKeys.has(tokenKey);
+      return (
+        <button
+          key={tokenKey}
+          type="button"
+          onClick={() => {
+            if (redSheet) onToggleKey(tokenKey);
+          }}
+          className={`inline-block px-1.5 py-0.5 mx-0.5 rounded font-bold transition ${
+            isHidden
+              ? 'bg-rose-500 text-transparent select-none cursor-pointer'
+              : redSheet
+                ? 'bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer'
+                : 'text-rose-700 bg-rose-50/70'
+          }`}
+        >
+          {piece}
+        </button>
+      );
+    }
+    return <span key={`${keyPrefix}-t-${idx}`}>{piece}</span>;
+  });
+}
+
+/** `{{重要語句}}` およびユーザー追加・除外設定を赤シート対応テキストに変換する */
 function MaskedText({
   text,
   redSheet,
   revealedKeys,
   keyPrefix,
   onToggleKey,
+  redSheetConfig = EMPTY_RED_SHEET,
 }: {
   text: string;
   redSheet: boolean;
   revealedKeys: Set<string>;
   keyPrefix: string;
   onToggleKey: (key: string) => void;
+  redSheetConfig?: GuideRedSheetConfig;
 }) {
+  const removedSet = new Set(redSheetConfig.removed);
   const parts = text.split(/(\{\{[^}]+\}\})/g);
   return (
     <>
       {parts.map((part, idx) => {
         if (part.startsWith('{{') && part.endsWith('}}')) {
           const content = part.slice(2, -2);
+          if (removedSet.has(content)) {
+            return (
+              <span key={`${keyPrefix}-r-${idx}`}>
+                {renderCustomMaskedSegment(
+                  content,
+                  redSheetConfig.added,
+                  redSheet,
+                  revealedKeys,
+                  `${keyPrefix}-r-${idx}`,
+                  onToggleKey
+                )}
+              </span>
+            );
+          }
           const tokenKey = `${keyPrefix}-${idx}`;
           const isHidden = redSheet && !revealedKeys.has(tokenKey);
           return (
@@ -92,7 +189,18 @@ function MaskedText({
             </button>
           );
         }
-        return <span key={idx}>{part}</span>;
+        return (
+          <span key={`${keyPrefix}-p-${idx}`}>
+            {renderCustomMaskedSegment(
+              part,
+              redSheetConfig.added,
+              redSheet,
+              revealedKeys,
+              `${keyPrefix}-p-${idx}`,
+              onToggleKey
+            )}
+          </span>
+        );
       })}
     </>
   );
@@ -104,12 +212,14 @@ function GuideTableView({
   revealedKeys,
   keyPrefix,
   onToggleKey,
+  redSheetConfig,
 }: {
   table: StudyGuideTable;
   redSheet: boolean;
   revealedKeys: Set<string>;
   keyPrefix: string;
   onToggleKey: (key: string) => void;
+  redSheetConfig: GuideRedSheetConfig;
 }) {
   return (
     <div className="overflow-x-auto -mx-1 px-1">
@@ -137,6 +247,7 @@ function GuideTableView({
                     revealedKeys={revealedKeys}
                     keyPrefix={`${keyPrefix}-t-${rIdx}-${cIdx}`}
                     onToggleKey={onToggleKey}
+                    redSheetConfig={redSheetConfig}
                   />
                 </td>
               ))}
@@ -153,6 +264,8 @@ export function StudyHub({
   questions,
   completedGuides,
   onToggleGuideCompleted,
+  redSheetConfigs,
+  onUpdateRedSheetConfig,
   mode,
   onModeChange,
   onPracticeSubject,
@@ -192,6 +305,8 @@ export function StudyHub({
           questions={questions}
           completedGuides={completedGuides}
           onToggleGuideCompleted={onToggleGuideCompleted}
+          redSheetConfigs={redSheetConfigs}
+          onUpdateRedSheetConfig={onUpdateRedSheetConfig}
           onPracticeSubject={onPracticeSubject}
           onPracticeGuide={onPracticeGuide}
           initialGuideId={initialGuideId}
@@ -228,6 +343,8 @@ function StudyGuideView({
   questions,
   completedGuides,
   onToggleGuideCompleted,
+  redSheetConfigs,
+  onUpdateRedSheetConfig,
   onPracticeSubject,
   onPracticeGuide,
   initialGuideId,
@@ -237,6 +354,8 @@ function StudyGuideView({
   questions: Question[];
   completedGuides: Record<string, boolean>;
   onToggleGuideCompleted: (guideId: string) => void;
+  redSheetConfigs: Record<string, GuideRedSheetConfig>;
+  onUpdateRedSheetConfig: (guideId: string, config: GuideRedSheetConfig) => void;
   onPracticeSubject: (subject: SubjectId) => void;
   onPracticeGuide: (guideId: string) => void;
   initialGuideId?: string | null;
@@ -247,6 +366,9 @@ function StudyGuideView({
   const [activeGuideId, setActiveGuideId] = useState<string | null>(null);
   const [redSheet, setRedSheet] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
+  const [editingRedSheet, setEditingRedSheet] = useState(false);
+  const [newWord, setNewWord] = useState('');
+  const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialGuideId) return;
@@ -319,6 +441,9 @@ function StudyGuideView({
   const openGuide = (guideId: string) => {
     setActiveGuideId(guideId);
     setRevealedKeys(new Set());
+    setEditingRedSheet(false);
+    setNewWord('');
+    setEditorNotice(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -331,6 +456,71 @@ function StudyGuideView({
   if (activeGuide) {
     const meta = SUBJECT_META[activeGuide.subject];
     const isCompleted = Boolean(completedGuides[activeGuide.id]);
+    const currentConfig = redSheetConfigs[activeGuide.id] ?? EMPTY_RED_SHEET;
+    const presetWords = extractPresetWords(activeGuide);
+    const hasCustom = currentConfig.added.length > 0 || currentConfig.removed.length > 0;
+
+    const addWordToRedSheet = (rawWord: string) => {
+      const word = rawWord.trim();
+      if (!word) {
+        setEditorNotice('追加する単語を入力してください。');
+        return;
+      }
+      if (presetWords.includes(word)) {
+        if (currentConfig.removed.includes(word)) {
+          onUpdateRedSheetConfig(activeGuide.id, {
+            added: currentConfig.added,
+            removed: currentConfig.removed.filter((w) => w !== word),
+          });
+          setEditorNotice(`「${word}」を赤シート対象に戻しました。`);
+        } else {
+          setEditorNotice(`「${word}」はすでに赤シート対象です。`);
+        }
+        setNewWord('');
+        return;
+      }
+      if (currentConfig.added.includes(word)) {
+        setEditorNotice(`「${word}」はすでに追加済みです。`);
+        setNewWord('');
+        return;
+      }
+      onUpdateRedSheetConfig(activeGuide.id, {
+        added: [...currentConfig.added, word],
+        removed: currentConfig.removed,
+      });
+      setNewWord('');
+      setEditorNotice(`「${word}」を追加しました。`);
+    };
+
+    const removeAddedWord = (word: string) => {
+      onUpdateRedSheetConfig(activeGuide.id, {
+        added: currentConfig.added.filter((w) => w !== word),
+        removed: currentConfig.removed,
+      });
+    };
+
+    const togglePresetWord = (word: string) => {
+      const isRemoved = currentConfig.removed.includes(word);
+      onUpdateRedSheetConfig(activeGuide.id, {
+        added: currentConfig.added,
+        removed: isRemoved
+          ? currentConfig.removed.filter((w) => w !== word)
+          : [...currentConfig.removed, word],
+      });
+    };
+
+    const addSelectedText = () => {
+      const selected = window.getSelection()?.toString().trim() ?? '';
+      if (!selected) {
+        setEditorNotice('本文の文字を選択してから押してください。');
+        return;
+      }
+      if (selected.length > 40) {
+        setEditorNotice('40文字以内で選択してください。');
+        return;
+      }
+      addWordToRedSheet(selected);
+    };
 
     return (
       <div className="space-y-4">
@@ -345,19 +535,143 @@ function StudyGuideView({
             目次へ戻る
           </button>
 
-          <button
-            type="button"
-            onClick={handleToggleRedSheet}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
-              redSheet
-                ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-rose-50 text-rose-700 border-rose-200'
-            }`}
-          >
-            {redSheet ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {redSheet ? '赤シート ON' : '赤シート'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRedSheet((v) => !v);
+                setEditorNotice(null);
+              }}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition ${
+                editingRedSheet
+                  ? 'bg-slate-800 text-white border-slate-800'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+              }`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              単語編集
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleRedSheet}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                redSheet
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}
+            >
+              {redSheet ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              {redSheet ? '赤シート ON' : '赤シート'}
+            </button>
+          </div>
         </div>
+
+        {/* 赤シート単語編集パネル */}
+        {editingRedSheet && (
+          <section className="bg-white rounded-2xl border border-rose-200 p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-slate-900">
+                この単元の赤シート単語を編集
+              </h2>
+              {hasCustom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateRedSheetConfig(activeGuide.id, EMPTY_RED_SHEET);
+                    setEditorNotice('初期状態に戻しました。');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  初期に戻す
+                </button>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                addWordToRedSheet(newWord);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newWord}
+                onChange={(e) => setNewWord(e.target.value)}
+                placeholder="隠したい単語を入力..."
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                追加
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={addSelectedText}
+              className="w-full py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition"
+            >
+              本文で選択中の文字を赤シートに追加
+            </button>
+
+            {editorNotice && (
+              <p className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-lg">
+                {editorNotice}
+              </p>
+            )}
+
+            {currentConfig.added.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-600">追加した単語（×で削除）</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {currentConfig.added.map((word) => (
+                    <button
+                      key={word}
+                      type="button"
+                      onClick={() => removeAddedWord(word)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold"
+                    >
+                      {word}
+                      <X className="w-3 h-3" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {presetWords.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-600">
+                  標準の重要語句（タップで対象 ON/OFF）
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {presetWords.map((word) => {
+                    const isExcluded = currentConfig.removed.includes(word);
+                    return (
+                      <button
+                        key={word}
+                        type="button"
+                        onClick={() => togglePresetWord(word)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                          isExcluded
+                            ? 'bg-slate-100 text-slate-400 border-slate-200 line-through'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {word}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* 単元本文カード */}
         <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-5">
@@ -389,6 +703,7 @@ function StudyGuideView({
                     revealedKeys={revealedKeys}
                     keyPrefix={`${activeGuide.id}-p-${idx}`}
                     onToggleKey={toggleKey}
+                    redSheetConfig={currentConfig}
                   />
                 </div>
               </li>
@@ -403,6 +718,7 @@ function StudyGuideView({
               revealedKeys={revealedKeys}
               keyPrefix={activeGuide.id}
               onToggleKey={toggleKey}
+              redSheetConfig={currentConfig}
             />
           )}
 
@@ -426,6 +742,7 @@ function StudyGuideView({
                         revealedKeys={revealedKeys}
                         keyPrefix={`${activeGuide.id}-s${sIdx}-p${pIdx}`}
                         onToggleKey={toggleKey}
+                        redSheetConfig={currentConfig}
                       />
                     </div>
                   </li>
@@ -438,6 +755,7 @@ function StudyGuideView({
                   revealedKeys={revealedKeys}
                   keyPrefix={`${activeGuide.id}-s${sIdx}`}
                   onToggleKey={toggleKey}
+                  redSheetConfig={currentConfig}
                 />
               )}
             </section>
