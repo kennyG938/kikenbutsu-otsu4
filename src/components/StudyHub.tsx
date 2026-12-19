@@ -13,14 +13,17 @@ import {
   EyeOff,
   HelpCircle,
   Lightbulb,
+  MessageSquareText,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  AiQaEntry,
   GuideRedSheetConfig,
   Question,
   StudyGuideSection,
@@ -30,6 +33,7 @@ import {
   SUBJECT_ORDER,
   SubjectId,
 } from '../types';
+import { formatDateTime } from '../utils/exam';
 import {
   formatMultiple,
   generateMultipleProblem,
@@ -41,6 +45,7 @@ import {
   PHYSICS_FORMULAS,
   PhysicsCalcDrillProblem,
 } from '../utils/physicsCalc';
+import { GuideAiTutor } from './GuideAiTutor';
 
 interface StudyHubProps {
   guides: StudyGuideSection[];
@@ -49,6 +54,9 @@ interface StudyHubProps {
   onToggleGuideCompleted: (guideId: string) => void;
   redSheetConfigs: Record<string, GuideRedSheetConfig>;
   onUpdateRedSheetConfig: (guideId: string, config: GuideRedSheetConfig) => void;
+  aiQaHistory: AiQaEntry[];
+  onAddAiQaEntry: (guideId: string, question: string, answer: string) => void;
+  onDeleteAiQaEntry: (id: string) => void;
   mode: StudyHubMode;
   onModeChange: (mode: StudyHubMode) => void;
   onPracticeSubject: (subject: SubjectId) => void;
@@ -266,6 +274,9 @@ export function StudyHub({
   onToggleGuideCompleted,
   redSheetConfigs,
   onUpdateRedSheetConfig,
+  aiQaHistory,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
   mode,
   onModeChange,
   onPracticeSubject,
@@ -307,6 +318,9 @@ export function StudyHub({
           onToggleGuideCompleted={onToggleGuideCompleted}
           redSheetConfigs={redSheetConfigs}
           onUpdateRedSheetConfig={onUpdateRedSheetConfig}
+          aiQaHistory={aiQaHistory}
+          onAddAiQaEntry={onAddAiQaEntry}
+          onDeleteAiQaEntry={onDeleteAiQaEntry}
           onPracticeSubject={onPracticeSubject}
           onPracticeGuide={onPracticeGuide}
           initialGuideId={initialGuideId}
@@ -345,6 +359,9 @@ function StudyGuideView({
   onToggleGuideCompleted,
   redSheetConfigs,
   onUpdateRedSheetConfig,
+  aiQaHistory,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
   onPracticeSubject,
   onPracticeGuide,
   initialGuideId,
@@ -356,6 +373,9 @@ function StudyGuideView({
   onToggleGuideCompleted: (guideId: string) => void;
   redSheetConfigs: Record<string, GuideRedSheetConfig>;
   onUpdateRedSheetConfig: (guideId: string, config: GuideRedSheetConfig) => void;
+  aiQaHistory: AiQaEntry[];
+  onAddAiQaEntry: (guideId: string, question: string, answer: string) => void;
+  onDeleteAiQaEntry: (id: string) => void;
   onPracticeSubject: (subject: SubjectId) => void;
   onPracticeGuide: (guideId: string) => void;
   initialGuideId?: string | null;
@@ -369,6 +389,8 @@ function StudyGuideView({
   const [editingRedSheet, setEditingRedSheet] = useState(false);
   const [newWord, setNewWord] = useState('');
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
+  const [showAllQa, setShowAllQa] = useState(false);
+  const [openQaId, setOpenQaId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialGuideId) return;
@@ -773,6 +795,14 @@ function StudyGuideView({
           )}
         </article>
 
+        {/* AIに質問（Gemini） */}
+        <GuideAiTutor
+          guide={activeGuide}
+          entries={aiQaHistory.filter((e) => e.guideId === activeGuide.id)}
+          onAddEntry={(q, a) => onAddAiQaEntry(activeGuide.id, q, a)}
+          onDeleteEntry={onDeleteAiQaEntry}
+        />
+
         {/* 読了チェックボタン */}
         <button
           type="button"
@@ -868,6 +898,107 @@ function StudyGuideView({
             {guides.length > 0 ? Math.round((totalDoneCount / guides.length) * 100) : 0}%
           </span>
         </div>
+
+        {/* AI質問履歴一覧トグル */}
+        <button
+          type="button"
+          onClick={() => setShowAllQa((v) => !v)}
+          className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
+            showAllQa
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:bg-indigo-50'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <MessageSquareText className="w-4 h-4" />
+            過去のAI質問・回答を確認（{aiQaHistory.length}件）
+          </span>
+          {showAllQa ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+
+        {/* 全単元のAI質問履歴パネル */}
+        {showAllQa && (
+          <div className="space-y-2 pt-1 border-t border-slate-100">
+            {aiQaHistory.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-4">
+                まだ保存されたAI質問履歴はありません。各単元の「この単元をAIに質問」から質問すると自動で保存されます。
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
+                {aiQaHistory.map((entry) => {
+                  const targetGuide = guides.find((g) => g.id === entry.guideId);
+                  const isOpen = openQaId === entry.id;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setOpenQaId(isOpen ? null : entry.id)}
+                        className="w-full p-3 text-left flex items-start gap-2"
+                      >
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {targetGuide && (
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                  SUBJECT_META[targetGuide.subject].badgeClass
+                                }`}
+                              >
+                                {SUBJECT_META[targetGuide.subject].shortName} 第{targetGuide.chapter}章
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400">
+                              {formatDateTime(entry.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold text-slate-800 line-clamp-2">
+                            Q. {entry.question}
+                          </p>
+                        </div>
+                        {isOpen ? (
+                          <ChevronUp className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                        )}
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-3 pb-3 pt-2 border-t border-slate-200/80 bg-white space-y-2.5 text-xs">
+                          <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                            {entry.answer}
+                          </p>
+                          <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                            {targetGuide ? (
+                              <button
+                                type="button"
+                                onClick={() => openGuide(targetGuide.id)}
+                                className="text-[11px] font-bold text-blue-600 hover:underline"
+                              >
+                                第{targetGuide.chapter}章を開く →
+                              </button>
+                            ) : (
+                              <span />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onDeleteAiQaEntry(entry.id)}
+                              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              削除
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 横断検索 */}
         <div className="relative">

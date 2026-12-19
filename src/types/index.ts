@@ -116,6 +116,14 @@ export interface GuideRedSheetConfig {
   removed: string[];
 }
 
+export interface AiQaEntry {
+  id: string;
+  guideId: string;
+  question: string;
+  answer: string;
+  createdAt: string;
+}
+
 export interface StudyStoreData {
   records: Record<string, QuestionRecord>;
   bookmarks: Record<string, boolean>;
@@ -124,6 +132,7 @@ export interface StudyStoreData {
   completedGuides: Record<string, boolean>;
   recentMockQuestionIds: string[];
   redSheetConfigs: Record<string, GuideRedSheetConfig>;
+  aiQaHistory: AiQaEntry[];
 }
 
 export interface SubjectStats {

@@ -64,6 +64,19 @@ create table if not exists public.guide_red_sheets (
   primary key (profile_id, guide_id)
 );
 
+-- 7. 要点テキストのAI質問・回答履歴
+create table if not exists public.ai_qa_history (
+  id text primary key,
+  profile_id text not null default 'default',
+  guide_id text not null,
+  question text not null,
+  answer text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ai_qa_history_profile_created_at
+  on public.ai_qa_history (profile_id, created_at desc);
+
 -- =====================================================================
 -- RLS（Row Level Security）設定
 -- ※ 個人専用・ログインなし運用のため anon ロールからの読み書きを許可しています。
@@ -77,6 +90,7 @@ alter table public.memos enable row level security;
 alter table public.completed_guides enable row level security;
 alter table public.mock_exam_results enable row level security;
 alter table public.guide_red_sheets enable row level security;
+alter table public.ai_qa_history enable row level security;
 
 create policy "Allow anon full access on question_records"
   on public.question_records for all to anon
@@ -100,4 +114,8 @@ create policy "Allow anon full access on mock_exam_results"
 
 create policy "Allow anon full access on guide_red_sheets"
   on public.guide_red_sheets for all to anon
+  using (true) with check (true);
+
+create policy "Allow anon full access on ai_qa_history"
+  on public.ai_qa_history for all to anon
   using (true) with check (true);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AiQaEntry,
   GuideRedSheetConfig,
   MockExamResult,
   Question,
@@ -13,7 +14,9 @@ import {
 import { isSupabaseEnabled } from '../lib/supabase';
 import {
   clearRemoteStudyData,
+  deleteRemoteAiQaEntry,
   fetchStudyData,
+  syncAiQaEntry,
   syncBookmark,
   syncGuideCompleted,
   syncMemo,
@@ -33,6 +36,7 @@ const EMPTY_STORE: StudyStoreData = {
   completedGuides: {},
   recentMockQuestionIds: [],
   redSheetConfigs: {},
+  aiQaHistory: [],
 };
 
 function loadStore(): StudyStoreData {
@@ -56,6 +60,7 @@ function loadStore(): StudyStoreData {
         parsed.redSheetConfigs && typeof parsed.redSheetConfigs === 'object'
           ? parsed.redSheetConfigs
           : {},
+      aiQaHistory: Array.isArray(parsed.aiQaHistory) ? parsed.aiQaHistory : [],
     };
   } catch {
     return EMPTY_STORE;
@@ -77,6 +82,7 @@ function hasAnyData(data: StudyStoreData): boolean {
     Object.keys(data.memos).length > 0 ||
     Object.keys(data.completedGuides).length > 0 ||
     Object.keys(data.redSheetConfigs).length > 0 ||
+    data.aiQaHistory.length > 0 ||
     data.mockExams.length > 0
   );
 }
@@ -291,6 +297,35 @@ export function useStudyStore(questions: Question[]) {
     [runRemoteTask]
   );
 
+  const addAiQaEntry = useCallback(
+    (guideId: string, question: string, answer: string) => {
+      const entry: AiQaEntry = {
+        id: `qa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        guideId,
+        question: question.trim(),
+        answer: answer.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      setData((prev) => ({
+        ...prev,
+        aiQaHistory: [entry, ...prev.aiQaHistory].slice(0, 200),
+      }));
+      void runRemoteTask(() => syncAiQaEntry(entry));
+    },
+    [runRemoteTask]
+  );
+
+  const deleteAiQaEntry = useCallback(
+    (id: string) => {
+      setData((prev) => ({
+        ...prev,
+        aiQaHistory: prev.aiQaHistory.filter((item) => item.id !== id),
+      }));
+      void runRemoteTask(() => deleteRemoteAiQaEntry(id));
+    },
+    [runRemoteTask]
+  );
+
   const resetAllData = useCallback(() => {
     setData(EMPTY_STORE);
     try {
@@ -384,6 +419,8 @@ export function useStudyStore(questions: Question[]) {
     addMockExamResult,
     toggleGuideCompleted,
     updateRedSheetConfig,
+    addAiQaEntry,
+    deleteAiQaEntry,
     resetAllData,
   };
 }

@@ -1,4 +1,5 @@
 import {
+  AiQaEntry,
   GuideRedSheetConfig,
   MockExamResult,
   QuestionRecord,
@@ -46,10 +47,18 @@ interface RedSheetRow {
   removed_words: string[] | null;
 }
 
+interface AiQaRow {
+  id: string;
+  guide_id: string;
+  question: string;
+  answer: string;
+  created_at: string;
+}
+
 export async function fetchStudyData(): Promise<StudyStoreData | null> {
   if (!supabase) return null;
 
-  const [recordsRes, bookmarksRes, memosRes, guidesRes, examsRes, redSheetsRes] =
+  const [recordsRes, bookmarksRes, memosRes, guidesRes, examsRes, redSheetsRes, aiQaRes] =
     await Promise.all([
       supabase
         .from('question_records')
@@ -79,6 +88,12 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
         .from('guide_red_sheets')
         .select('guide_id, added_words, removed_words')
         .eq('profile_id', PROFILE_ID),
+      supabase
+        .from('ai_qa_history')
+        .select('id, guide_id, question, answer, created_at')
+        .eq('profile_id', PROFILE_ID)
+        .order('created_at', { ascending: false })
+        .limit(200),
     ]);
 
   const firstError =
@@ -87,7 +102,8 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
     memosRes.error ||
     guidesRes.error ||
     examsRes.error ||
-    redSheetsRes.error;
+    redSheetsRes.error ||
+    aiQaRes.error;
   if (firstError) {
     throw new Error(firstError.message);
   }
@@ -148,6 +164,14 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
     }
   }
 
+  const aiQaHistory: AiQaEntry[] = ((aiQaRes.data ?? []) as AiQaRow[]).map((row) => ({
+    id: row.id,
+    guideId: row.guide_id,
+    question: row.question,
+    answer: row.answer,
+    createdAt: row.created_at,
+  }));
+
   return {
     records,
     bookmarks,
@@ -156,6 +180,7 @@ export async function fetchStudyData(): Promise<StudyStoreData | null> {
     completedGuides,
     recentMockQuestionIds,
     redSheetConfigs,
+    aiQaHistory,
   };
 }
 
@@ -292,6 +317,32 @@ export async function syncRedSheetConfig(
   }
 }
 
+export async function syncAiQaEntry(entry: AiQaEntry): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('ai_qa_history').upsert(
+    {
+      id: entry.id,
+      profile_id: PROFILE_ID,
+      guide_id: entry.guideId,
+      question: entry.question,
+      answer: entry.answer,
+      created_at: entry.createdAt,
+    },
+    { onConflict: 'id' }
+  );
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteRemoteAiQaEntry(id: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase
+    .from('ai_qa_history')
+    .delete()
+    .eq('profile_id', PROFILE_ID)
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 export async function clearRemoteStudyData(): Promise<void> {
   if (!supabase) return;
   const results = await Promise.all([
@@ -301,6 +352,7 @@ export async function clearRemoteStudyData(): Promise<void> {
     supabase.from('completed_guides').delete().eq('profile_id', PROFILE_ID),
     supabase.from('mock_exam_results').delete().eq('profile_id', PROFILE_ID),
     supabase.from('guide_red_sheets').delete().eq('profile_id', PROFILE_ID),
+    supabase.from('ai_qa_history').delete().eq('profile_id', PROFILE_ID),
   ]);
   const firstError = results.find((r) => r.error)?.error;
   if (firstError) throw new Error(firstError.message);

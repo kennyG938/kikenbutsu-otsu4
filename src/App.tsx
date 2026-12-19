@@ -102,6 +102,9 @@ export function App() {
           onToggleGuideCompleted={store.toggleGuideCompleted}
           redSheetConfigs={store.data.redSheetConfigs}
           onUpdateRedSheetConfig={store.updateRedSheetConfig}
+          aiQaHistory={store.data.aiQaHistory}
+          onAddAiQaEntry={store.addAiQaEntry}
+          onDeleteAiQaEntry={store.deleteAiQaEntry}
           mode={studyHubMode}
           onModeChange={setStudyHubMode}
           onPracticeSubject={handlePracticeSubject}
