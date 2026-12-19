@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  HelpCircle,
   NotebookPen,
   XCircle,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ interface QuestionCardProps {
   relatedGuide?: StudyGuideSection;
   onOpenGuide?: (guideId: string) => void;
   onSelectChoice: (choiceIndex: number) => void;
+  onGiveUp?: () => void;
   onToggleBookmark: () => void;
   onSaveMemo: (text: string) => void;
   onNext: () => void;
@@ -36,6 +38,7 @@ export function QuestionCard({
   relatedGuide,
   onOpenGuide,
   onSelectChoice,
+  onGiveUp,
   onToggleBookmark,
   onSaveMemo,
   onNext,
@@ -50,6 +53,7 @@ export function QuestionCard({
   }, [question.id, memo]);
 
   const answered = selectedChoice !== null;
+  const gaveUp = selectedChoice === -1;
   const isCorrect = selectedChoice === question.answerIndex;
   const meta = SUBJECT_META[question.subject];
 
@@ -155,6 +159,18 @@ export function QuestionCard({
           })}
         </div>
 
+        {/* わからない（解答を見る） */}
+        {!answered && onGiveUp && (
+          <button
+            type="button"
+            onClick={onGiveUp}
+            className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+          >
+            <HelpCircle className="w-4 h-4 text-slate-400" />
+            わからない（解答を見る・不正解として記録）
+          </button>
+        )}
+
         {/* 正誤判定＆解説 */}
         {answered && (
           <div
@@ -169,6 +185,13 @@ export function QuestionCard({
                 <>
                   <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                   <span className="text-emerald-800">正解！</span>
+                </>
+              ) : gaveUp ? (
+                <>
+                  <HelpCircle className="w-5 h-5 text-rose-600" />
+                  <span className="text-rose-800">
+                    わからない（不正解として記録・正解は {question.answerIndex + 1}番）
+                  </span>
                 </>
               ) : (
                 <>

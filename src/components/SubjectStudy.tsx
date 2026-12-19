@@ -17,7 +17,7 @@ import {
   SubjectId,
   SubjectStats,
 } from '../types';
-import { prioritizeQuestions, shuffleArray } from '../utils/exam';
+import { prioritizeQuestions, shuffleArray, shuffleQuestionChoices } from '../utils/exam';
 import { QuestionCard } from './QuestionCard';
 
 type StudyOrder = 'smart' | 'sequential' | 'random';
@@ -66,12 +66,13 @@ export function SubjectStudy({
 
   const startSession = (subject: SubjectId, order: StudyOrder = studyOrder) => {
     const filtered = questions.filter((q) => q.subject === subject);
-    const list =
+    const list = (
       order === 'smart'
         ? prioritizeQuestions(filtered, records)
         : order === 'random'
           ? shuffleArray(filtered)
-          : filtered;
+          : filtered
+    ).map(shuffleQuestionChoices);
     setActiveSubject(subject);
     setActiveGuideId(null);
     setSessionQuestions(list);
@@ -85,9 +86,10 @@ export function SubjectStudy({
     const guide = guides.find((g) => g.id === guideId);
     const filtered = questions.filter((q) => q.guideId === guideId);
     if (!guide || filtered.length === 0) return;
+    const list = prioritizeQuestions(filtered, records).map(shuffleQuestionChoices);
     setActiveSubject(guide.subject);
     setActiveGuideId(guideId);
-    setSessionQuestions(filtered);
+    setSessionQuestions(list);
     setCurrentIndex(0);
     setSelectedChoice(null);
     setSessionCorrect(0);
@@ -202,6 +204,11 @@ export function SubjectStudy({
             const ok = idx === currentQuestion.answerIndex;
             if (ok) setSessionCorrect((c) => c + 1);
             onRecordAnswer(currentQuestion.id, ok);
+          }}
+          onGiveUp={() => {
+            if (selectedChoice !== null) return;
+            setSelectedChoice(-1);
+            onRecordAnswer(currentQuestion.id, false);
           }}
           onToggleBookmark={() => onToggleBookmark(currentQuestion.id)}
           onSaveMemo={(text) => onSaveMemo(currentQuestion.id, text)}

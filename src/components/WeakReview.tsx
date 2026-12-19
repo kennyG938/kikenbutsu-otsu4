@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bookmark, BookmarkCheck, CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
 import { AppTab, Question, StudyGuideSection, SUBJECT_META } from '../types';
+import { shuffleArray, shuffleQuestionChoices } from '../utils/exam';
 import { QuestionCard } from './QuestionCard';
 
 type FilterMode = 'all' | 'wrong' | 'bookmark';
@@ -54,7 +55,7 @@ export function WeakReview({
   );
 
   const startReview = () => {
-    setSessionList(filteredQuestions);
+    setSessionList(shuffleArray(filteredQuestions).map(shuffleQuestionChoices));
     setCurrentIndex(0);
     setSelectedChoice(null);
     setSessionCorrect(0);
@@ -121,6 +122,11 @@ export function WeakReview({
             const ok = idx === q.answerIndex;
             if (ok) setSessionCorrect((c) => c + 1);
             onRecordAnswer(q.id, ok);
+          }}
+          onGiveUp={() => {
+            if (selectedChoice !== null) return;
+            setSelectedChoice(-1);
+            onRecordAnswer(q.id, false);
           }}
           onToggleBookmark={() => onToggleBookmark(q.id)}
           onSaveMemo={(text) => onSaveMemo(q.id, text)}
