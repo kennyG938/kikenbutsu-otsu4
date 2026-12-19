@@ -40,14 +40,27 @@ export function shuffleArray<T>(items: T[]): T[] {
 }
 
 export function shuffleQuestionChoices(q: Question): Question {
-  const answerText = q.choices[q.answerIndex];
-  const fixedTail = q.choices.filter((c) => c.startsWith('（すべて'));
-  const movable = shuffleArray(q.choices.filter((c) => !c.startsWith('（すべて')));
-  const nextChoices = [...movable, ...fixedTail];
+  const paired = q.choices.map((text, idx) => ({
+    text,
+    explanation: q.choiceExplanations?.[idx],
+    isAnswer: idx === q.answerIndex,
+    isTail: text.startsWith('（すべて'),
+  }));
+  const fixedTail = paired.filter((item) => item.isTail);
+  const movable = shuffleArray(paired.filter((item) => !item.isTail));
+  const nextItems = [...movable, ...fixedTail];
+  const nextChoices = nextItems.map((item) => item.text);
+  const nextAnswerIndex = nextItems.findIndex((item) => item.isAnswer);
+  const hasExplanations =
+    Array.isArray(q.choiceExplanations) && q.choiceExplanations.length === q.choices.length;
+
   return {
     ...q,
     choices: nextChoices,
-    answerIndex: nextChoices.indexOf(answerText),
+    choiceExplanations: hasExplanations
+      ? nextItems.map((item) => item.explanation ?? '')
+      : undefined,
+    answerIndex: nextAnswerIndex >= 0 ? nextAnswerIndex : 0,
   };
 }
 

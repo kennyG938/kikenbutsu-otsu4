@@ -124,16 +124,17 @@ export function QuestionCard({
           {question.choices.map((choice, idx) => {
             const isSelected = selectedChoice === idx;
             const isAnswer = idx === question.answerIndex;
+            const perChoiceExp = question.choiceExplanations?.[idx];
 
             let styleClass =
               'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-50';
             if (answered) {
               if (isAnswer) {
-                styleClass = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+                styleClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
               } else if (isSelected) {
-                styleClass = 'bg-rose-50 border-rose-500 text-rose-900';
+                styleClass = 'bg-rose-50 border-rose-500 text-rose-950';
               } else {
-                styleClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                styleClass = 'bg-slate-50 border-slate-200 text-slate-700';
               }
             }
 
@@ -143,25 +144,41 @@ export function QuestionCard({
                 type="button"
                 disabled={answered}
                 onClick={() => onSelectChoice(idx)}
-                className={`w-full min-h-[52px] px-3.5 py-3 rounded-xl border-2 text-left flex items-center gap-3 transition-all ${styleClass}`}
+                className={`w-full min-h-[52px] px-3.5 py-3 rounded-xl border-2 text-left transition-all ${styleClass}`}
               >
-                <span
-                  className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                    answered && isAnswer
-                      ? 'bg-emerald-600 text-white'
-                      : answered && isSelected
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {idx + 1}
-                </span>
-                <span className="text-sm leading-snug flex-1 font-medium">{choice}</span>
-                {answered && isAnswer && (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                )}
-                {answered && isSelected && !isAnswer && (
-                  <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                      answered && isAnswer
+                        ? 'bg-emerald-600 text-white'
+                        : answered && isSelected
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm leading-snug flex-1 font-medium">{choice}</span>
+                  {answered && isAnswer && (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  )}
+                  {answered && isSelected && !isAnswer && (
+                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  )}
+                </div>
+                {answered && perChoiceExp && (
+                  <p
+                    className={`mt-2 pt-2 border-t text-[11.5px] leading-relaxed font-normal ${
+                      isAnswer
+                        ? 'border-emerald-200 text-emerald-900'
+                        : isSelected
+                          ? 'border-rose-200 text-rose-900'
+                          : 'border-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    <strong className="mr-1">{isAnswer ? '○ 正解：' : '× 誤り：'}</strong>
+                    {perChoiceExp}
+                  </p>
                 )}
               </button>
             );
@@ -211,7 +228,10 @@ export function QuestionCard({
                 </>
               )}
             </div>
-            <p className="text-[13px] leading-relaxed text-slate-700">{question.explanation}</p>
+            <p className="text-[13px] leading-relaxed text-slate-700">
+              <strong className="text-slate-800 mr-1">まとめ解説：</strong>
+              {question.explanation}
+            </p>
             {relatedGuide && onOpenGuide && (
               <button
                 type="button"

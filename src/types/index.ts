@@ -60,6 +60,7 @@ export interface Question {
   guideId?: string;
   question: string;
   choices: string[];
+  choiceExplanations?: string[];
   answerIndex: number;
   explanation: string;
 }

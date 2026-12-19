@@ -201,12 +201,19 @@ export function generatePhysicsCalcExamQuestion(index = 1): Question {
         : chosen === 'vaporDensity'
           ? makeVaporDensityProblem(5)
           : makeHeatProblem(5);
+  const answerText = p.choices[p.answerIndex];
+  const choiceExplanations = p.choices.map((choice, idx) =>
+    idx === p.answerIndex
+      ? `正解です。公式「${p.formula}」に代入すると ${answerText} になります。`
+      : `誤りです。${choice} ではなく、公式「${p.formula}」で計算すると ${answerText} になります。`
+  );
   return {
     id: `mock-phys-${Date.now()}-${index}`,
     subject: 'physics',
     guideId: p.guideId,
     question: p.question,
     choices: p.choices,
+    choiceExplanations,
     answerIndex: p.answerIndex,
     explanation: `${p.explanation}（公式: ${p.formula}）`,
   };

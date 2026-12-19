@@ -559,8 +559,35 @@ export function MockExam({
                       </strong>
                     </p>
                     <div className="bg-slate-50 rounded-xl p-3 text-slate-700 leading-relaxed">
+                      <strong className="text-slate-800 mr-1">まとめ解説：</strong>
                       {q.explanation}
                     </div>
+                    {q.choiceExplanations && q.choiceExplanations.length === q.choices.length && (
+                      <div className="space-y-1.5 pt-1">
+                        <p className="text-[11px] font-bold text-slate-600">全選択肢の解説</p>
+                        {q.choices.map((cText, cIdx) => {
+                          const isAns = cIdx === q.answerIndex;
+                          const isUser = cIdx === userAns;
+                          return (
+                            <div
+                              key={cIdx}
+                              className={`rounded-lg p-2 border text-[11px] leading-relaxed ${
+                                isAns
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                                  : isUser
+                                    ? 'bg-rose-50 border-rose-200 text-rose-950'
+                                    : 'bg-white border-slate-200 text-slate-700'
+                              }`}
+                            >
+                              <p className="font-bold">
+                                {isAns ? '○' : '×'} {cIdx + 1}. {cText}
+                              </p>
+                              <p className="mt-0.5 text-slate-600">{q.choiceExplanations![cIdx]}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {!isDynamicQuestionId(q.id) && (
                       <button
                         type="button"

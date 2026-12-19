@@ -123,6 +123,12 @@ export function generateMultipleExamQuestion(index = 1): Question {
   const orderedValues = shuffleArray(Array.from(valueSet));
   const choices = orderedValues.map((v) => formatMultiple(v));
   const answerIndex = orderedValues.indexOf(base.answer);
+  const answerLabel = formatMultiple(base.answer);
+  const choiceExplanations = orderedValues.map((v, idx) =>
+    idx === answerIndex
+      ? `正解です。各品目の倍数を合計すると ${answerLabel} になります。`
+      : `誤りです。${formatMultiple(v)} ではなく、各品目の「貯蔵量÷指定数量」を合計すると ${answerLabel} になります。`
+  );
 
   const itemSummary = base.items
     .map((item) => `${item.substance.name} ${item.amount.toLocaleString()}L`)
@@ -141,6 +147,7 @@ export function generateMultipleExamQuestion(index = 1): Question {
     guideId: 'guide-law-02',
     question: `同一の場所で ${itemSummary} を貯蔵する場合、指定数量の合計は何倍か。`,
     choices,
+    choiceExplanations,
     answerIndex,
     explanation: `${steps}。これらを合計すると ${formatMultiple(base.answer)} になります（${
       base.answer >= 1
