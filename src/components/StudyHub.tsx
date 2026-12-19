@@ -933,36 +933,46 @@ function StudyGuideView({
                       key={entry.id}
                       className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setOpenQaId(isOpen ? null : entry.id)}
-                        className="w-full p-3 text-left flex items-start gap-2"
-                      >
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {targetGuide && (
-                              <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                  SUBJECT_META[targetGuide.subject].badgeClass
-                                }`}
-                              >
-                                {SUBJECT_META[targetGuide.subject].shortName} 第{targetGuide.chapter}章
+                      <div className="flex items-start gap-1 pr-2">
+                        <button
+                          type="button"
+                          onClick={() => setOpenQaId(isOpen ? null : entry.id)}
+                          className="flex-1 min-w-0 p-3 text-left flex items-start gap-2"
+                        >
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {targetGuide && (
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                    SUBJECT_META[targetGuide.subject].badgeClass
+                                  }`}
+                                >
+                                  {SUBJECT_META[targetGuide.subject].shortName} 第{targetGuide.chapter}章
+                                </span>
+                              )}
+                              <span className="text-[10px] text-slate-400">
+                                {formatDateTime(entry.createdAt)}
                               </span>
-                            )}
-                            <span className="text-[10px] text-slate-400">
-                              {formatDateTime(entry.createdAt)}
-                            </span>
+                            </div>
+                            <p className="text-xs font-bold text-slate-800 line-clamp-2">
+                              Q. {entry.question}
+                            </p>
                           </div>
-                          <p className="text-xs font-bold text-slate-800 line-clamp-2">
-                            Q. {entry.question}
-                          </p>
-                        </div>
-                        {isOpen ? (
-                          <ChevronUp className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
-                        )}
-                      </button>
+                          {isOpen ? (
+                            <ChevronUp className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteAiQaEntry(entry.id)}
+                          aria-label="この質問と回答を削除"
+                          className="mt-2.5 p-2 rounded-lg text-rose-500 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
 
                       {isOpen && (
                         <div className="px-3 pb-3 pt-2 border-t border-slate-200/80 bg-white space-y-2.5 text-xs">
@@ -984,7 +994,7 @@ function StudyGuideView({
                             <button
                               type="button"
                               onClick={() => onDeleteAiQaEntry(entry.id)}
-                              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-rose-600"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-600 hover:bg-rose-100 transition"
                             >
                               <Trash2 className="w-3 h-3" />
                               削除

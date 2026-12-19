@@ -194,7 +194,7 @@ export function GuideAiTutor({
 
           {/* 保存済みQ&A履歴 */}
           {(orderedEntries.length > 0 || pendingQuestion) && (
-            <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
               {orderedEntries.map((entry) => (
                 <div key={entry.id} className="space-y-1.5">
                   <div className="flex justify-end">
@@ -204,19 +204,21 @@ export function GuideAiTutor({
                   </div>
                   <div className="flex justify-start">
                     <div className="max-w-[95%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-xs leading-relaxed bg-slate-100 text-slate-800 border border-slate-200 space-y-2">
-                      <p className="whitespace-pre-wrap">{entry.answer}</p>
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80 text-[10px] text-slate-400">
-                        <span>{formatDateTime(entry.createdAt)}</span>
+                      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/80">
+                        <span className="text-[10px] font-medium text-slate-500">
+                          {formatDateTime(entry.createdAt)}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onDeleteEntry(entry.id)}
                           aria-label="この質問と回答を削除"
-                          className="inline-flex items-center gap-0.5 text-slate-400 hover:text-rose-600 transition"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold transition"
                         >
                           <Trash2 className="w-3 h-3" />
                           削除
                         </button>
                       </div>
+                      <p className="whitespace-pre-wrap">{entry.answer}</p>
                     </div>
                   </div>
                 </div>
