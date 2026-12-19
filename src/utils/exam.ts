@@ -8,8 +8,13 @@ import {
   SubjectId,
 } from '../types';
 import { generateMultipleExamQuestion } from './designatedQuantity';
+import { generatePhysicsCalcExamQuestion } from './physicsCalc';
 
 export type MockExamMode = 'smart' | 'random';
+
+export function isDynamicQuestionId(id: string): boolean {
+  return id.startsWith('mock-calc-') || id.startsWith('mock-phys-');
+}
 
 export const PASSING_THRESHOLD = 60;
 export const EXAM_DURATION_SECONDS = 120 * 60; // 本番制限時間：120分
@@ -115,7 +120,8 @@ export function generateMockExam(
     targetCounts[subject] = target;
 
     const subjectAll = allQuestions.filter((q) => q.subject === subject);
-    const reserveCalcSlot = subject === 'law' && subjectAll.length > 0;
+    const reserveCalcSlot =
+      (subject === 'law' || subject === 'physics') && subjectAll.length > 0;
     const staticTarget = reserveCalcSlot ? target - 1 : target;
 
     const ordered =
@@ -134,7 +140,11 @@ export function generateMockExam(
 
     let chosenCount = prioritized.length;
     if (reserveCalcSlot) {
-      selected.push(generateMultipleExamQuestion(1));
+      if (subject === 'law') {
+        selected.push(generateMultipleExamQuestion(1));
+      } else {
+        selected.push(generatePhysicsCalcExamQuestion(1));
+      }
       chosenCount += 1;
       isDynamicCalcIncluded = true;
     }

@@ -28,6 +28,7 @@ import {
   GeneratedMockExam,
   generateMockExam,
   gradeMockExam,
+  isDynamicQuestionId,
   MockExamMode,
   PASSING_THRESHOLD,
 } from '../utils/exam';
@@ -91,7 +92,7 @@ export function MockExam({
     const elapsed = Math.max(0, EXAM_DURATION_SECONDS - remainingSeconds);
     const graded = gradeMockExam(exam.questions, answers, elapsed);
     for (const q of exam.questions) {
-      if (q.id.startsWith('mock-calc-')) continue;
+      if (isDynamicQuestionId(q.id)) continue;
       if (answers[q.id] !== undefined) {
         onRecordAnswer(q.id, answers[q.id] === q.answerIndex);
       } else {
@@ -211,11 +212,11 @@ export function MockExam({
               {examMode === 'smart' ? (
                 <>
                   <strong className="text-blue-900">未解答 → 過去の誤答 → 直近未出題</strong>
-                  の順で優先出題します。選択肢の順番も毎回シャッフルされ、法令の1問は毎回新規の倍数計算問題になります。
+                  の順で優先出題します。選択肢も毎回シャッフルされ、法令・物理化学の各1問は毎回新規の計算問題を自動生成します。
                 </>
               ) : (
                 <>
-                  直近の模試に出ていない問題からランダムに作成します。選択肢の順番も毎回シャッフルされ、法令の1問は毎回新規の倍数計算問題になります。
+                  直近の模試に出ていない問題からランダムに作成します。選択肢も毎回シャッフルされ、法令・物理化学の各1問は毎回新規の計算問題を自動生成します。
                 </>
               )}
             </p>
@@ -526,7 +527,7 @@ export function MockExam({
                       >
                         {SUBJECT_META[q.subject].shortName}
                       </span>
-                      {q.id.startsWith('mock-calc-') && (
+                      {isDynamicQuestionId(q.id) && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
                           自動生成計算
                         </span>
@@ -560,7 +561,7 @@ export function MockExam({
                     <div className="bg-slate-50 rounded-xl p-3 text-slate-700 leading-relaxed">
                       {q.explanation}
                     </div>
-                    {!q.id.startsWith('mock-calc-') && (
+                    {!isDynamicQuestionId(q.id) && (
                       <button
                         type="button"
                         onClick={() => onToggleBookmark(q.id)}

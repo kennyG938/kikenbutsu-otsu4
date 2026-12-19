@@ -17,7 +17,14 @@ import {
   SubjectId,
   SubjectStats,
 } from '../types';
-import { prioritizeQuestions, shuffleArray, shuffleQuestionChoices } from '../utils/exam';
+import { generateMultipleExamQuestion } from '../utils/designatedQuantity';
+import {
+  isDynamicQuestionId,
+  prioritizeQuestions,
+  shuffleArray,
+  shuffleQuestionChoices,
+} from '../utils/exam';
+import { generatePhysicsCalcExamQuestion } from '../utils/physicsCalc';
 import { QuestionCard } from './QuestionCard';
 
 type StudyOrder = 'smart' | 'sequential' | 'random';
@@ -73,6 +80,11 @@ export function SubjectStudy({
           ? shuffleArray(filtered)
           : filtered
     ).map(shuffleQuestionChoices);
+    if (subject === 'law') {
+      list.unshift(generateMultipleExamQuestion(1));
+    } else if (subject === 'physics') {
+      list.unshift(generatePhysicsCalcExamQuestion(1));
+    }
     setActiveSubject(subject);
     setActiveGuideId(null);
     setSessionQuestions(list);
@@ -196,6 +208,7 @@ export function SubjectStudy({
           isBookmarked={Boolean(bookmarks[currentQuestion.id])}
           memo={memos[currentQuestion.id] ?? ''}
           selectedChoice={selectedChoice}
+          isDynamic={isDynamicQuestionId(currentQuestion.id)}
           relatedGuide={relatedGuide}
           onOpenGuide={onOpenGuide}
           onSelectChoice={(idx) => {
@@ -203,12 +216,16 @@ export function SubjectStudy({
             setSelectedChoice(idx);
             const ok = idx === currentQuestion.answerIndex;
             if (ok) setSessionCorrect((c) => c + 1);
-            onRecordAnswer(currentQuestion.id, ok);
+            if (!isDynamicQuestionId(currentQuestion.id)) {
+              onRecordAnswer(currentQuestion.id, ok);
+            }
           }}
           onGiveUp={() => {
             if (selectedChoice !== null) return;
             setSelectedChoice(-1);
-            onRecordAnswer(currentQuestion.id, false);
+            if (!isDynamicQuestionId(currentQuestion.id)) {
+              onRecordAnswer(currentQuestion.id, false);
+            }
           }}
           onToggleBookmark={() => onToggleBookmark(currentQuestion.id)}
           onSaveMemo={(text) => onSaveMemo(currentQuestion.id, text)}

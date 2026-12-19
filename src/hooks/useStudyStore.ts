@@ -19,6 +19,7 @@ import {
   syncMockExamResult,
   syncQuestionRecord,
 } from '../lib/studyRepository';
+import { isDynamicQuestionId } from '../utils/exam';
 
 const STORAGE_KEY = 'otsu4_study_data_v1';
 
@@ -220,7 +221,7 @@ export function useStudyStore(questions: Question[]) {
 
   const addMockExamResult = useCallback(
     (result: MockExamResult, usedQuestionIds: string[] = []) => {
-      const staticIds = usedQuestionIds.filter((id) => !id.startsWith('mock-calc-'));
+      const staticIds = usedQuestionIds.filter((id) => !isDynamicQuestionId(id));
       setData((prev) => {
         const merged = [
           ...staticIds,

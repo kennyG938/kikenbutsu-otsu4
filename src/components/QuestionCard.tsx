@@ -18,6 +18,7 @@ interface QuestionCardProps {
   isBookmarked: boolean;
   memo: string;
   selectedChoice: number | null;
+  isDynamic?: boolean;
   relatedGuide?: StudyGuideSection;
   onOpenGuide?: (guideId: string) => void;
   onSelectChoice: (choiceIndex: number) => void;
@@ -35,6 +36,7 @@ export function QuestionCard({
   isBookmarked,
   memo,
   selectedChoice,
+  isDynamic = false,
   relatedGuide,
   onOpenGuide,
   onSelectChoice,
@@ -93,21 +95,28 @@ export function QuestionCard({
       <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
         <div className="flex items-start justify-between gap-3">
           <p className="text-[15px] font-bold leading-relaxed text-slate-900">
+            {isDynamic && (
+              <span className="inline-block mr-2 align-middle text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700">
+                今回自動生成
+              </span>
+            )}
             {question.question}
           </p>
-          <button
-            type="button"
-            onClick={onToggleBookmark}
-            aria-label={isBookmarked ? 'ブックマーク解除' : '苦手ブックマーク'}
-            className={`shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors ${
-              isBookmarked
-                ? 'bg-amber-50 border-amber-300 text-amber-700'
-                : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-amber-600'
-            }`}
-          >
-            <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
-            <span className="hidden sm:inline">苦手</span>
-          </button>
+          {!isDynamic && (
+            <button
+              type="button"
+              onClick={onToggleBookmark}
+              aria-label={isBookmarked ? 'ブックマーク解除' : '苦手ブックマーク'}
+              className={`shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                isBookmarked
+                  ? 'bg-amber-50 border-amber-300 text-amber-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-amber-600'
+              }`}
+            >
+              <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+              <span className="hidden sm:inline">苦手</span>
+            </button>
+          )}
         </div>
 
         {/* 選択肢 */}
@@ -217,31 +226,33 @@ export function QuestionCard({
         )}
 
         {/* 自分用メモ */}
-        <div className="pt-2 border-t border-slate-100 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor={`memo-${question.id}`}
-              className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
-            >
-              <NotebookPen className="w-3.5 h-3.5 text-slate-500" />
-              自分用メモ（自動保存）
-            </label>
-            {savedNotice && (
-              <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-0.5">
-                <Check className="w-3 h-3" />
-                保存済み
-              </span>
-            )}
+        {!isDynamic && (
+          <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor={`memo-${question.id}`}
+                className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
+              >
+                <NotebookPen className="w-3.5 h-3.5 text-slate-500" />
+                自分用メモ（自動保存）
+              </label>
+              {savedNotice && (
+                <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-0.5">
+                  <Check className="w-3 h-3" />
+                  保存済み
+                </span>
+              )}
+            </div>
+            <textarea
+              id={`memo-${question.id}`}
+              rows={2}
+              value={draftMemo}
+              onChange={(e) => handleMemoChange(e.target.value)}
+              placeholder="語呂合わせや引っかかったポイントをメモ..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+            />
           </div>
-          <textarea
-            id={`memo-${question.id}`}
-            rows={2}
-            value={draftMemo}
-            onChange={(e) => handleMemoChange(e.target.value)}
-            placeholder="語呂合わせや引っかかったポイントをメモ..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
-          />
-        </div>
+        )}
       </article>
 
       {/* 次へボタン */}

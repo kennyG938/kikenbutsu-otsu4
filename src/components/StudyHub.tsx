@@ -32,6 +32,11 @@ import {
   MultipleDrillProblem,
   SUBSTANCE_MASTER,
 } from '../utils/designatedQuantity';
+import {
+  generatePhysicsCalcDrill,
+  PHYSICS_FORMULAS,
+  PhysicsCalcDrillProblem,
+} from '../utils/physicsCalc';
 
 interface StudyHubProps {
   guides: StudyGuideSection[];
@@ -177,7 +182,7 @@ export function StudyHub({
           }`}
         >
           <Calculator className="w-4 h-4" />
-          倍数計算ドリル
+          計算ドリル
         </button>
       </div>
 
@@ -193,7 +198,7 @@ export function StudyHub({
           onClearInitialGuide={onClearInitialGuide}
         />
       ) : (
-        <MultipleDrillView />
+        <CalcDrillHub />
       )}
     </div>
   );
@@ -668,6 +673,181 @@ function StudyGuideView({
             );
           })}
         </div>
+      )}
+    </div>
+  );
+}
+
+function CalcDrillHub() {
+  const [drillTab, setDrillTab] = useState<'law' | 'physics'>('law');
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setDrillTab('law')}
+          className={`py-2 rounded-lg text-xs font-bold transition ${
+            drillTab === 'law'
+              ? 'bg-white text-blue-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-800'
+          }`}
+        >
+          指定数量の倍数（法令）
+        </button>
+        <button
+          type="button"
+          onClick={() => setDrillTab('physics')}
+          className={`py-2 rounded-lg text-xs font-bold transition ${
+            drillTab === 'physics'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-800'
+          }`}
+        >
+          物理・化学の計算
+        </button>
+      </div>
+      {drillTab === 'law' ? <MultipleDrillView /> : <PhysicsCalcDrillView />}
+    </div>
+  );
+}
+
+function PhysicsCalcDrillView() {
+  const [problem, setProblem] = useState<PhysicsCalcDrillProblem>(() => generatePhysicsCalcDrill());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [solved, setSolved] = useState(0);
+  const [correctTotal, setCorrectTotal] = useState(0);
+
+  const answered = selected !== null;
+  const isCorrect = selected === problem.answerIndex;
+
+  const handleSelect = (idx: number) => {
+    if (answered) return;
+    setSelected(idx);
+    setSolved((s) => s + 1);
+    if (idx === problem.answerIndex) {
+      setCorrectTotal((c) => c + 1);
+      setStreak((st) => st + 1);
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const handleNext = () => {
+    setProblem(generatePhysicsCalcDrill());
+    setSelected(null);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center justify-between">
+        <div>
+          <p className="text-xs font-bold text-slate-900">物理・化学 計算ドリル</p>
+          <p className="text-[11px] text-slate-500">温度・ボイル・蒸気比重・熱量を自動生成</p>
+        </div>
+        <div className="flex items-center gap-3 text-right">
+          <div>
+            <p className="text-[10px] text-slate-400">正答</p>
+            <p className="text-sm font-bold text-slate-800">
+              {correctTotal}/{solved}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] text-slate-400">連続正解</p>
+            <p className="text-sm font-bold text-indigo-600">{streak}回</p>
+          </div>
+        </div>
+      </div>
+
+      <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
+        <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700">
+          {problem.categoryLabel}
+        </span>
+        <p className="text-[15px] font-bold text-slate-900 leading-relaxed">
+          {problem.question}
+        </p>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {problem.choices.map((choice, idx) => {
+            const isSel = selected === idx;
+            const isAns = idx === problem.answerIndex;
+            let cls =
+              'bg-white border-slate-200 text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/40';
+            if (answered) {
+              if (isAns) cls = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+              else if (isSel) cls = 'bg-rose-50 border-rose-500 text-rose-900';
+              else cls = 'bg-slate-50 border-slate-200 text-slate-400';
+            }
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={answered}
+                onClick={() => handleSelect(idx)}
+                className={`min-h-[54px] px-2 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-1.5 transition ${cls}`}
+              >
+                <span>{choice}</span>
+                {answered && isAns && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                {answered && isSel && !isAns && <XCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {answered && (
+          <div
+            className={`rounded-xl p-4 border space-y-2 text-xs ${
+              isCorrect
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                : 'bg-rose-50 border-rose-200 text-rose-950'
+            }`}
+          >
+            <p className="font-bold text-sm">
+              {isCorrect ? '正解！' : `不正解（正解は ${problem.choices[problem.answerIndex]}）`}
+            </p>
+            <p className="text-[11px] font-mono bg-white/70 rounded-lg px-2.5 py-1.5 border border-slate-200/70 text-slate-800">
+              公式：{problem.formula}
+            </p>
+            <p className="text-slate-700 leading-relaxed">{problem.explanation}</p>
+          </div>
+        )}
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowHint((v) => !v)}
+            className="w-full py-2 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-between"
+          >
+            <span className="flex items-center gap-1.5">
+              <HelpCircle className="w-4 h-4 text-slate-500" />
+              頻出公式の早見表（ヒント）
+            </span>
+            {showHint ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+          {showHint && (
+            <div className="mt-2 space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+              {PHYSICS_FORMULAS.map((f) => (
+                <div key={f.name} className="flex flex-col border-b border-slate-200/70 pb-1.5 last:border-b-0 last:pb-0">
+                  <span className="font-bold text-slate-800">{f.name}</span>
+                  <span className="font-mono text-indigo-700">{f.formula}</span>
+                  <span className="text-[11px] text-slate-500">{f.note}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+
+      {answered && (
+        <button
+          type="button"
+          onClick={handleNext}
+          className="w-full min-h-[52px] rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
+        >
+          次の計算問題へ
+          <ArrowRight className="w-4 h-4" />
+        </button>
       )}
     </div>
   );
