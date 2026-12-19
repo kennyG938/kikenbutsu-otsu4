@@ -1,0 +1,866 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookMarked,
+  Calculator,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Circle,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  Lightbulb,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react';
+import {
+  Question,
+  StudyGuideSection,
+  StudyGuideTable,
+  StudyHubMode,
+  SUBJECT_META,
+  SUBJECT_ORDER,
+  SubjectId,
+} from '../types';
+import {
+  formatMultiple,
+  generateMultipleProblem,
+  MultipleDrillProblem,
+  SUBSTANCE_MASTER,
+} from '../utils/designatedQuantity';
+
+interface StudyHubProps {
+  guides: StudyGuideSection[];
+  questions: Question[];
+  completedGuides: Record<string, boolean>;
+  onToggleGuideCompleted: (guideId: string) => void;
+  mode: StudyHubMode;
+  onModeChange: (mode: StudyHubMode) => void;
+  onPracticeSubject: (subject: SubjectId) => void;
+  onPracticeGuide: (guideId: string) => void;
+  initialGuideId?: string | null;
+  onClearInitialGuide?: () => void;
+}
+
+/** `{{重要語句}}` を赤シート対応テキストに変換する */
+function MaskedText({
+  text,
+  redSheet,
+  revealedKeys,
+  keyPrefix,
+  onToggleKey,
+}: {
+  text: string;
+  redSheet: boolean;
+  revealedKeys: Set<string>;
+  keyPrefix: string;
+  onToggleKey: (key: string) => void;
+}) {
+  const parts = text.split(/(\{\{[^}]+\}\})/g);
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (part.startsWith('{{') && part.endsWith('}}')) {
+          const content = part.slice(2, -2);
+          const tokenKey = `${keyPrefix}-${idx}`;
+          const isHidden = redSheet && !revealedKeys.has(tokenKey);
+          return (
+            <button
+              key={tokenKey}
+              type="button"
+              onClick={() => {
+                if (redSheet) onToggleKey(tokenKey);
+              }}
+              className={`inline-block px-1.5 py-0.5 mx-0.5 rounded font-bold transition ${
+                isHidden
+                  ? 'bg-rose-500 text-transparent select-none cursor-pointer'
+                  : redSheet
+                    ? 'bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer'
+                    : 'text-rose-700 bg-rose-50/70'
+              }`}
+            >
+              {content}
+            </button>
+          );
+        }
+        return <span key={idx}>{part}</span>;
+      })}
+    </>
+  );
+}
+
+function GuideTableView({
+  table,
+  redSheet,
+  revealedKeys,
+  keyPrefix,
+  onToggleKey,
+}: {
+  table: StudyGuideTable;
+  redSheet: boolean;
+  revealedKeys: Set<string>;
+  keyPrefix: string;
+  onToggleKey: (key: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto -mx-1 px-1">
+      <table className="w-full text-xs border-collapse">
+        <thead>
+          <tr className="bg-slate-100 text-slate-700">
+            {table.headers.map((h, i) => (
+              <th
+                key={i}
+                className="border border-slate-200 px-2.5 py-2 text-left font-bold whitespace-nowrap"
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, rIdx) => (
+            <tr key={rIdx} className="even:bg-slate-50/60">
+              {row.map((cell, cIdx) => (
+                <td key={cIdx} className="border border-slate-200 px-2.5 py-2 text-slate-700">
+                  <MaskedText
+                    text={cell}
+                    redSheet={redSheet}
+                    revealedKeys={revealedKeys}
+                    keyPrefix={`${keyPrefix}-t-${rIdx}-${cIdx}`}
+                    onToggleKey={onToggleKey}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function StudyHub({
+  guides,
+  questions,
+  completedGuides,
+  onToggleGuideCompleted,
+  mode,
+  onModeChange,
+  onPracticeSubject,
+  onPracticeGuide,
+  initialGuideId,
+  onClearInitialGuide,
+}: StudyHubProps) {
+  return (
+    <div className="space-y-4">
+      {/* セグメント切替 */}
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+        <button
+          type="button"
+          onClick={() => onModeChange('guide')}
+          className={`min-h-[42px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            mode === 'guide' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+          }`}
+        >
+          <BookMarked className="w-4 h-4" />
+          完全版テキスト
+        </button>
+        <button
+          type="button"
+          onClick={() => onModeChange('drill')}
+          className={`min-h-[42px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            mode === 'drill' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+          }`}
+        >
+          <Calculator className="w-4 h-4" />
+          倍数計算ドリル
+        </button>
+      </div>
+
+      {mode === 'guide' ? (
+        <StudyGuideView
+          guides={guides}
+          questions={questions}
+          completedGuides={completedGuides}
+          onToggleGuideCompleted={onToggleGuideCompleted}
+          onPracticeSubject={onPracticeSubject}
+          onPracticeGuide={onPracticeGuide}
+          initialGuideId={initialGuideId}
+          onClearInitialGuide={onClearInitialGuide}
+        />
+      ) : (
+        <MultipleDrillView />
+      )}
+    </div>
+  );
+}
+
+function guideMatchesQuery(guide: StudyGuideSection, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystacks: string[] = [guide.title, guide.summary, ...guide.points];
+  if (guide.examTip) haystacks.push(guide.examTip);
+  if (guide.table) {
+    haystacks.push(...guide.table.headers, ...guide.table.rows.flat());
+  }
+  if (guide.subsections) {
+    for (const sub of guide.subsections) {
+      haystacks.push(sub.heading, ...sub.points);
+      if (sub.table) {
+        haystacks.push(...sub.table.headers, ...sub.table.rows.flat());
+      }
+    }
+  }
+  return haystacks.some((text) => text.replace(/\{\{|\}\}/g, '').toLowerCase().includes(q));
+}
+
+function StudyGuideView({
+  guides,
+  questions,
+  completedGuides,
+  onToggleGuideCompleted,
+  onPracticeSubject,
+  onPracticeGuide,
+  initialGuideId,
+  onClearInitialGuide,
+}: {
+  guides: StudyGuideSection[];
+  questions: Question[];
+  completedGuides: Record<string, boolean>;
+  onToggleGuideCompleted: (guideId: string) => void;
+  onPracticeSubject: (subject: SubjectId) => void;
+  onPracticeGuide: (guideId: string) => void;
+  initialGuideId?: string | null;
+  onClearInitialGuide?: () => void;
+}) {
+  const [selectedSubject, setSelectedSubject] = useState<SubjectId>('law');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeGuideId, setActiveGuideId] = useState<string | null>(null);
+  const [redSheet, setRedSheet] = useState(false);
+  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!initialGuideId) return;
+    const found = guides.find((g) => g.id === initialGuideId);
+    if (found) {
+      setSelectedSubject(found.subject);
+      setActiveGuideId(found.id);
+      setRevealedKeys(new Set());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    onClearInitialGuide?.();
+  }, [initialGuideId, guides, onClearInitialGuide]);
+
+  const activeGuide = useMemo(
+    () => (activeGuideId ? guides.find((g) => g.id === activeGuideId) ?? null : null),
+    [activeGuideId, guides]
+  );
+
+  const sameSubjectGuides = useMemo(
+    () =>
+      activeGuide
+        ? guides
+            .filter((g) => g.subject === activeGuide.subject)
+            .sort((a, b) => a.chapter - b.chapter)
+        : [],
+    [activeGuide, guides]
+  );
+
+  const activeIndexInSubject = activeGuide
+    ? sameSubjectGuides.findIndex((g) => g.id === activeGuide.id)
+    : -1;
+  const prevGuide = activeIndexInSubject > 0 ? sameSubjectGuides[activeIndexInSubject - 1] : null;
+  const nextGuide =
+    activeIndexInSubject >= 0 && activeIndexInSubject + 1 < sameSubjectGuides.length
+      ? sameSubjectGuides[activeIndexInSubject + 1]
+      : null;
+
+  const isSearching = searchQuery.trim().length > 0;
+
+  const visibleGuides = useMemo(() => {
+    if (isSearching) {
+      return guides.filter((g) => guideMatchesQuery(g, searchQuery));
+    }
+    return guides
+      .filter((g) => g.subject === selectedSubject)
+      .sort((a, b) => a.chapter - b.chapter);
+  }, [guides, isSearching, searchQuery, selectedSubject]);
+
+  const subjectGuidesAll = useMemo(
+    () => guides.filter((g) => g.subject === selectedSubject),
+    [guides, selectedSubject]
+  );
+  const subjectDoneCount = subjectGuidesAll.filter((g) => completedGuides[g.id]).length;
+  const subjectProgress =
+    subjectGuidesAll.length > 0
+      ? Math.round((subjectDoneCount / subjectGuidesAll.length) * 100)
+      : 0;
+
+  const totalDoneCount = guides.filter((g) => completedGuides[g.id]).length;
+
+  const toggleKey = (key: string) => {
+    setRevealedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const openGuide = (guideId: string) => {
+    setActiveGuideId(guideId);
+    setRevealedKeys(new Set());
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleRedSheet = () => {
+    setRedSheet((prev) => !prev);
+    setRevealedKeys(new Set());
+  };
+
+  // 単元リーダー画面
+  if (activeGuide) {
+    const meta = SUBJECT_META[activeGuide.subject];
+    const isCompleted = Boolean(completedGuides[activeGuide.id]);
+
+    return (
+      <div className="space-y-4">
+        {/* 上部操作バー */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveGuideId(null)}
+            className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 py-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            目次へ戻る
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleRedSheet}
+            className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+              redSheet
+                ? 'bg-rose-600 text-white border-rose-600'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+            }`}
+          >
+            {redSheet ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            {redSheet ? '赤シート ON' : '赤シート'}
+          </button>
+        </div>
+
+        {/* 単元本文カード */}
+        <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-5">
+          <header className="space-y-2 border-b border-slate-100 pb-3.5">
+            <div className="flex items-center gap-2">
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${meta.badgeClass}`}>
+                {meta.name} 第{activeGuide.chapter}章
+              </span>
+              {isCompleted && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  読了済
+                </span>
+              )}
+            </div>
+            <h1 className="text-lg font-bold text-slate-900 leading-snug">{activeGuide.title}</h1>
+            <p className="text-xs text-slate-500 leading-relaxed">{activeGuide.summary}</p>
+          </header>
+
+          {/* 導入ポイント */}
+          <ul className="space-y-2.5 text-[13px] leading-relaxed text-slate-700">
+            {activeGuide.points.map((point, idx) => (
+              <li key={idx} className="flex items-start gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-2 shrink-0" />
+                <div className="flex-1">
+                  <MaskedText
+                    text={point}
+                    redSheet={redSheet}
+                    revealedKeys={revealedKeys}
+                    keyPrefix={`${activeGuide.id}-p-${idx}`}
+                    onToggleKey={toggleKey}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* メイン比較表 */}
+          {activeGuide.table && (
+            <GuideTableView
+              table={activeGuide.table}
+              redSheet={redSheet}
+              revealedKeys={revealedKeys}
+              keyPrefix={activeGuide.id}
+              onToggleKey={toggleKey}
+            />
+          )}
+
+          {/* サブセクション */}
+          {activeGuide.subsections?.map((sub, sIdx) => (
+            <section
+              key={sIdx}
+              className="space-y-2.5 pt-3 border-t border-slate-100"
+            >
+              <h2 className="text-sm font-bold text-slate-900 border-l-4 border-blue-600 pl-2.5">
+                {sub.heading}
+              </h2>
+              <ul className="space-y-2 text-[13px] leading-relaxed text-slate-700">
+                {sub.points.map((point, pIdx) => (
+                  <li key={pIdx} className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-2 shrink-0" />
+                    <div className="flex-1">
+                      <MaskedText
+                        text={point}
+                        redSheet={redSheet}
+                        revealedKeys={revealedKeys}
+                        keyPrefix={`${activeGuide.id}-s${sIdx}-p${pIdx}`}
+                        onToggleKey={toggleKey}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {sub.table && (
+                <GuideTableView
+                  table={sub.table}
+                  redSheet={redSheet}
+                  revealedKeys={revealedKeys}
+                  keyPrefix={`${activeGuide.id}-s${sIdx}`}
+                  onToggleKey={toggleKey}
+                />
+              )}
+            </section>
+          ))}
+
+          {/* 試験の重要ポイント・ひっかけ注意 */}
+          {activeGuide.examTip && (
+            <aside className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-1.5">
+              <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <Lightbulb className="w-4 h-4 text-amber-600" />
+                試験の重要ポイント・ひっかけ注意
+              </p>
+              <p className="text-xs leading-relaxed text-amber-950">{activeGuide.examTip}</p>
+            </aside>
+          )}
+        </article>
+
+        {/* 読了チェックボタン */}
+        <button
+          type="button"
+          onClick={() => onToggleGuideCompleted(activeGuide.id)}
+          className={`w-full min-h-[50px] rounded-2xl border-2 font-bold text-sm flex items-center justify-center gap-2 transition ${
+            isCompleted
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+              : 'bg-white border-slate-300 text-slate-800 hover:border-emerald-400'
+          }`}
+        >
+          {isCompleted ? (
+            <>
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              この単元は読了済み（タップで解除）
+            </>
+          ) : (
+            <>
+              <Circle className="w-5 h-5 text-slate-400" />
+              この単元を理解した（読了チェック）
+            </>
+          )}
+        </button>
+
+        {/* 前後の単元ナビ */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={!prevGuide}
+            onClick={() => prevGuide && openGuide(prevGuide.id)}
+            className="min-h-[48px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 flex items-center justify-start gap-1.5 disabled:opacity-35"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {prevGuide ? `第${prevGuide.chapter}章へ` : '最初の章'}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={!nextGuide}
+            onClick={() => nextGuide && openGuide(nextGuide.id)}
+            className="min-h-[48px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 flex items-center justify-end gap-1.5 disabled:opacity-35"
+          >
+            <span className="truncate">
+              {nextGuide ? `第${nextGuide.chapter}章へ` : '最後の章'}
+            </span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
+          </button>
+        </div>
+
+        {/* 関連問題へ */}
+        {(() => {
+          const guideQuestionCount = questions.filter((q) => q.guideId === activeGuide.id).length;
+          return (
+            <div className="space-y-2">
+              {guideQuestionCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onPracticeGuide(activeGuide.id)}
+                  className="w-full min-h-[50px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
+                >
+                  この単元の確認問題を解く（{guideQuestionCount}問）
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onPracticeSubject(activeGuide.subject)}
+                className="w-full min-h-[44px] rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                「{meta.name}」の全問題を解く
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })()}
+      </div>
+    );
+  }
+
+  // 目次画面（単元一覧）
+  return (
+    <div className="space-y-4">
+      {/* 進捗＆検索 */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-sm font-bold text-slate-900">完全版テキスト（全{guides.length}単元）</h1>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              全単元の読了：{totalDoneCount} / {guides.length} 単元
+            </p>
+          </div>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">
+            {guides.length > 0 ? Math.round((totalDoneCount / guides.length) * 100) : 0}%
+          </span>
+        </div>
+
+        {/* 横断検索 */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="キーワード検索（例：二硫化炭素、保安距離）"
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="検索をクリア"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* 科目タブ（検索時は非アクティブ表示） */}
+        {!isSearching && (
+          <>
+            <div className="grid grid-cols-3 gap-1.5">
+              {SUBJECT_ORDER.map((id) => {
+                const count = guides.filter((g) => g.subject === id).length;
+                const done = guides.filter((g) => g.subject === id && completedGuides[g.id]).length;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSelectedSubject(id)}
+                    className={`py-2 px-1 rounded-xl border transition text-center ${
+                      selectedSubject === id
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    <p className="text-xs font-bold leading-tight">{SUBJECT_META[id].shortName}</p>
+                    <p
+                      className={`text-[10px] mt-0.5 ${
+                        selectedSubject === id ? 'text-blue-100' : 'text-slate-400'
+                      }`}
+                    >
+                      {done}/{count}章
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-slate-500">
+                <span>{SUBJECT_META[selectedSubject].name}の読了進捗</span>
+                <span className="font-semibold text-slate-700">
+                  {subjectDoneCount} / {subjectGuidesAll.length} 単元（{subjectProgress}%）
+                </span>
+              </div>
+              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${SUBJECT_META[selectedSubject].barClass}`}
+                  style={{ width: `${subjectProgress}%` }}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* 単元一覧 */}
+      {isSearching && (
+        <p className="text-xs text-slate-500 px-1">
+          「<strong className="text-slate-800">{searchQuery}</strong>」の検索結果：{visibleGuides.length}件
+        </p>
+      )}
+
+      {visibleGuides.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          一致する単元が見つかりませんでした。別のキーワードで検索してみてください。
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {visibleGuides.map((guide) => {
+            const meta = SUBJECT_META[guide.subject];
+            const isCompleted = Boolean(completedGuides[guide.id]);
+            return (
+              <button
+                key={guide.id}
+                type="button"
+                onClick={() => openGuide(guide.id)}
+                className="w-full bg-white rounded-2xl border border-slate-200 hover:border-blue-400 p-4 text-left shadow-xs active:scale-[0.99] transition flex items-start gap-3"
+              >
+                <span className="mt-0.5 shrink-0">
+                  {isCompleted ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300" />
+                  )}
+                </span>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${meta.badgeClass}`}>
+                      {isSearching ? `${meta.shortName} ` : ''}第{guide.chapter}章
+                    </span>
+                    {guide.examTip && (
+                      <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                        対策メモ付
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-sm font-bold text-slate-900 leading-snug">{guide.title}</h2>
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    {guide.summary}
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0 self-center" />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MultipleDrillView() {
+  const [problem, setProblem] = useState<MultipleDrillProblem>(() => generateMultipleProblem());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [solved, setSolved] = useState(0);
+  const [correctTotal, setCorrectTotal] = useState(0);
+
+  const answered = selected !== null;
+  const isCorrect = selected === problem.answer;
+
+  const handleSelect = (choice: number) => {
+    if (answered) return;
+    setSelected(choice);
+    setSolved((s) => s + 1);
+    if (choice === problem.answer) {
+      setCorrectTotal((c) => c + 1);
+      setStreak((st) => st + 1);
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const handleNext = () => {
+    setProblem(generateMultipleProblem());
+    setSelected(null);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* スコアバー */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center justify-between">
+        <div>
+          <p className="text-xs font-bold text-slate-900">指定数量の倍数計算ドリル</p>
+          <p className="text-[11px] text-slate-500">自動生成で何度でも練習できます</p>
+        </div>
+        <div className="flex items-center gap-3 text-right">
+          <div>
+            <p className="text-[10px] text-slate-400">正答</p>
+            <p className="text-sm font-bold text-slate-800">
+              {correctTotal}/{solved}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] text-slate-400">連続正解</p>
+            <p className="text-sm font-bold text-blue-600">{streak}回</p>
+          </div>
+        </div>
+      </div>
+
+      {/* 問題カード */}
+      <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
+        <p className="text-[15px] font-bold text-slate-900 leading-relaxed">
+          次の第4類危険物を同一の場所で貯蔵する場合、指定数量の合計は何倍か？
+        </p>
+
+        <div className="space-y-2">
+          {problem.items.map((item, idx) => (
+            <div
+              key={idx}
+              className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between"
+            >
+              <div>
+                <p className="text-sm font-bold text-slate-800">{item.substance.name}</p>
+                <p className="text-[11px] text-slate-500">
+                  {item.substance.category}
+                  {item.substance.solubility !== '—' ? `（${item.substance.solubility}）` : ''}
+                </p>
+              </div>
+              <span className="text-base font-extrabold text-blue-700">
+                {item.amount.toLocaleString()} L
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* 選択肢 */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {problem.choices.map((choice) => {
+            const isSel = selected === choice;
+            const isAns = choice === problem.answer;
+
+            let cls =
+              'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40';
+            if (answered) {
+              if (isAns) cls = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+              else if (isSel) cls = 'bg-rose-50 border-rose-500 text-rose-900';
+              else cls = 'bg-slate-50 border-slate-200 text-slate-400';
+            }
+
+            return (
+              <button
+                key={choice}
+                type="button"
+                disabled={answered}
+                onClick={() => handleSelect(choice)}
+                className={`min-h-[54px] rounded-xl border-2 font-bold text-base flex items-center justify-center gap-1.5 transition ${cls}`}
+              >
+                <span>{formatMultiple(choice)}</span>
+                {answered && isAns && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                {answered && isSel && !isAns && <XCircle className="w-4 h-4 text-rose-600" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 解説 */}
+        {answered && (
+          <div
+            className={`rounded-xl p-4 border space-y-2.5 text-xs ${
+              isCorrect
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                : 'bg-rose-50 border-rose-200 text-rose-950'
+            }`}
+          >
+            <p className="font-bold text-sm">
+              {isCorrect ? '正解！' : `不正解（正解は ${formatMultiple(problem.answer)}）`}
+            </p>
+            <div className="space-y-1.5 text-slate-700">
+              {problem.items.map((item, idx) => (
+                <p key={idx} className="font-mono">
+                  ・{item.substance.name}：{item.amount.toLocaleString()}L ÷{' '}
+                  {item.substance.designatedQuantity.toLocaleString()}L ={' '}
+                  <strong>{item.multiple}倍</strong>
+                </p>
+              ))}
+              <p className="pt-1.5 border-t border-slate-300/60 font-bold text-slate-900">
+                合計：{formatMultiple(problem.answer)}（
+                {problem.answer >= 1
+                  ? '1倍以上のため、許可を受けた製造所等が必要'
+                  : '1倍未満のため、少量危険物として市町村条例が適用'}
+                ）
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* 早見表ヒント */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowHint((v) => !v)}
+            className="w-full py-2 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-between"
+          >
+            <span className="flex items-center gap-1.5">
+              <HelpCircle className="w-4 h-4 text-slate-500" />
+              指定数量の早見表（ヒント）
+            </span>
+            {showHint ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          {showHint && (
+            <div className="mt-2 border border-slate-200 rounded-xl overflow-hidden">
+              <table className="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700">
+                    <th className="px-2.5 py-1.5 text-left">品名</th>
+                    <th className="px-2.5 py-1.5 text-left">区分</th>
+                    <th className="px-2.5 py-1.5 text-right">指定数量</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SUBSTANCE_MASTER.map((s) => (
+                    <tr key={s.name} className="border-t border-slate-100">
+                      <td className="px-2.5 py-1.5 font-medium text-slate-800">{s.name}</td>
+                      <td className="px-2.5 py-1.5 text-slate-500">{s.category}</td>
+                      <td className="px-2.5 py-1.5 text-right font-bold text-slate-800">
+                        {s.designatedQuantity.toLocaleString()}L
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </article>
+
+      {answered && (
+        <button
+          type="button"
+          onClick={handleNext}
+          className="w-full min-h-[52px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
+        >
+          次の計算問題へ
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
+}
