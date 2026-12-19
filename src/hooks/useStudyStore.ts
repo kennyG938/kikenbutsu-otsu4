@@ -380,6 +380,23 @@ export function useStudyStore(questions: Question[]) {
     [totalAttempts, totalCorrect]
   );
 
+  const totalQuestionsCount = questions.length;
+
+  const answeredUniqueCount = useMemo(
+    () => questions.filter((q) => (data.records[q.id]?.attempts ?? 0) > 0).length,
+    [questions, data.records]
+  );
+
+  const masteredCount = useMemo(
+    () => questions.filter((q) => data.records[q.id]?.lastCorrect === true).length,
+    [questions, data.records]
+  );
+
+  const masteredRate = useMemo(
+    () => (totalQuestionsCount > 0 ? Math.round((masteredCount / totalQuestionsCount) * 100) : 0),
+    [masteredCount, totalQuestionsCount]
+  );
+
   const latestMockExam = data.mockExams[0] ?? null;
 
   const wrongIds = useMemo(
@@ -409,6 +426,10 @@ export function useStudyStore(questions: Question[]) {
     totalAttempts,
     totalCorrect,
     overallAccuracy,
+    totalQuestionsCount,
+    answeredUniqueCount,
+    masteredCount,
+    masteredRate,
     latestMockExam,
     wrongIds,
     bookmarkedIds,

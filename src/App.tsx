@@ -82,6 +82,10 @@ export function App() {
           subjectStats={store.subjectStats}
           totalAttempts={store.totalAttempts}
           overallAccuracy={store.overallAccuracy}
+          totalQuestionsCount={store.totalQuestionsCount}
+          answeredUniqueCount={store.answeredUniqueCount}
+          masteredCount={store.masteredCount}
+          masteredRate={store.masteredRate}
           latestMockExam={store.latestMockExam}
           weakCount={store.weakIds.length}
           wrongCount={store.wrongIds.length}

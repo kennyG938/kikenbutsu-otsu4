@@ -26,6 +26,10 @@ interface DashboardProps {
   subjectStats: Record<SubjectId, SubjectStats>;
   totalAttempts: number;
   overallAccuracy: number | null;
+  totalQuestionsCount: number;
+  answeredUniqueCount: number;
+  masteredCount: number;
+  masteredRate: number;
   latestMockExam: MockExamResult | null;
   weakCount: number;
   wrongCount: number;
@@ -41,6 +45,10 @@ export function Dashboard({
   subjectStats,
   totalAttempts,
   overallAccuracy,
+  totalQuestionsCount,
+  answeredUniqueCount,
+  masteredCount,
+  masteredRate,
   latestMockExam,
   weakCount,
   wrongCount,
@@ -56,26 +64,47 @@ export function Dashboard({
   return (
     <div className="space-y-5">
       {/* サマリーカード */}
-      <section className="bg-gradient-to-br from-blue-600 to-slate-800 rounded-2xl p-5 text-white shadow-sm">
-        <p className="text-xs font-medium text-blue-100 mb-1">学習サマリー</p>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs text-blue-100">総解答数</p>
-            <p className="text-3xl font-bold tracking-tight">
-              {totalAttempts}
-              <span className="text-sm font-medium text-blue-100 ml-1">問</span>
-            </p>
+      <section className="bg-gradient-to-br from-blue-600 to-slate-800 rounded-2xl p-5 text-white shadow-sm space-y-4">
+        <div>
+          <p className="text-xs font-medium text-blue-100 mb-1">学習サマリー</p>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs text-blue-100">総解答数</p>
+              <p className="text-3xl font-bold tracking-tight">
+                {totalAttempts}
+                <span className="text-sm font-medium text-blue-100 ml-1">問</span>
+              </p>
+            </div>
+            <div className="h-10 w-px bg-white/20" />
+            <div className="text-right">
+              <p className="text-xs text-blue-100 flex items-center justify-end gap-1">
+                <TrendingUp className="w-3.5 h-3.5" />
+                全体正答率
+              </p>
+              <p className="text-3xl font-bold tracking-tight">
+                {overallAccuracy === null ? '—' : `${overallAccuracy}%`}
+              </p>
+            </div>
           </div>
-          <div className="h-10 w-px bg-white/20" />
-          <div className="text-right">
-            <p className="text-xs text-blue-100 flex items-center justify-end gap-1">
-              <TrendingUp className="w-3.5 h-3.5" />
-              全体正答率
-            </p>
-            <p className="text-3xl font-bold tracking-tight">
-              {overallAccuracy === null ? '—' : `${overallAccuracy}%`}
-            </p>
+        </div>
+
+        <div className="pt-3.5 border-t border-white/20 space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="text-blue-100 font-medium">正解済み（直近正解）</span>
+            <span className="font-bold text-white">
+              {masteredCount} / {totalQuestionsCount} 問
+              <span className="ml-1.5 text-emerald-300 text-sm">({masteredRate}%)</span>
+            </span>
           </div>
+          <div className="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-400 rounded-full transition-all duration-300"
+              style={{ width: `${masteredRate}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-blue-100/90 text-right">
+            演習済み {answeredUniqueCount} / {totalQuestionsCount} 問
+          </p>
         </div>
       </section>
 
