@@ -10,17 +10,35 @@ import {
 import { AiQaEntry, Question, SUBJECT_META } from '../types';
 import { formatDateTime } from '../utils/exam';
 
-const QUICK_PROMPTS = [
+const PRE_ANSWER_PROMPTS = [
+  '用語の意味を教えて',
+  '解くためのヒントを教えて（答えは伏せて）',
+  'この分野の重要ポイントは？',
+  '選択肢のポイントを整理して',
+];
+
+const POST_ANSWER_PROMPTS = [
   'もっとわかりやすく噛み砕いて',
   '他の選択肢との違いを整理して',
   '覚えやすい語呂合わせを作って',
   '似たひっかけパターンを教えて',
 ];
 
-function buildQuestionContext(question: Question, selectedChoice: number): string {
+function buildQuestionContext(question: Question, selectedChoice: number | null): string {
   const lines: string[] = [];
   lines.push(`問題: ${question.question}`);
   lines.push('選択肢:');
+
+  if (selectedChoice === null) {
+    question.choices.forEach((c, idx) => {
+      lines.push(`  ${idx + 1}. ${c}`);
+    });
+    lines.push(
+      '\n※ユーザーはまだ解答前です。用語の意味や考え方のヒントを中心に説明し、ユーザーが明示的に答えを求めない限り正解番号は伏せてください。'
+    );
+    return lines.join('\n');
+  }
+
   question.choices.forEach((c, idx) => {
     const mark = idx === question.answerIndex ? '【正解】' : '【誤答】';
     const exp = question.choiceExplanations?.[idx];
@@ -46,7 +64,7 @@ export function QuestionAiTutor({
   onDeleteEntry,
 }: {
   question: Question;
-  selectedChoice: number;
+  selectedChoice: number | null;
   entries: AiQaEntry[];
   onAddEntry: (questionText: string, answerText: string) => void;
   onDeleteEntry: (id: string) => void;
@@ -58,6 +76,7 @@ export function QuestionAiTutor({
   const [error, setError] = useState<string | null>(null);
 
   const subjectName = SUBJECT_META[question.subject].name;
+  const quickPrompts = selectedChoice === null ? PRE_ANSWER_PROMPTS : POST_ANSWER_PROMPTS;
   const guideContext = useMemo(
     () => buildQuestionContext(question, selectedChoice),
     [question, selectedChoice]
@@ -151,7 +170,9 @@ export function QuestionAiTutor({
               )}
             </div>
             <p className="text-[11px] text-indigo-700 truncate">
-              選択肢の違いや語呂合わせをその場で質問できます
+              {selectedChoice === null
+                ? '解答前でもヒントや用語の意味を質問・過去履歴を確認できます'
+                : '選択肢の違いや語呂合わせをその場で質問できます'}
             </p>
           </div>
         </div>
@@ -165,7 +186,7 @@ export function QuestionAiTutor({
       {expanded && (
         <div className="p-4 space-y-3 border-t border-indigo-100">
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_PROMPTS.map((prompt) => (
+            {quickPrompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"

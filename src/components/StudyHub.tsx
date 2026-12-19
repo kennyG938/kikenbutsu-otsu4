@@ -46,6 +46,7 @@ import {
   PhysicsCalcDrillProblem,
 } from '../utils/physicsCalc';
 import { GuideAiTutor } from './GuideAiTutor';
+import { DrillAiTutor } from './DrillAiTutor';
 
 interface StudyHubProps {
   guides: StudyGuideSection[];
@@ -327,7 +328,11 @@ export function StudyHub({
           onClearInitialGuide={onClearInitialGuide}
         />
       ) : (
-        <CalcDrillHub />
+        <CalcDrillHub
+          aiQaHistory={aiQaHistory}
+          onAddAiQaEntry={onAddAiQaEntry}
+          onDeleteAiQaEntry={onDeleteAiQaEntry}
+        />
       )}
     </div>
   );
@@ -1004,14 +1009,17 @@ function StudyGuideView({
               <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
                 {aiQaHistory.map((entry) => {
                   const isQuestionEntry = entry.guideId.startsWith('question:');
+                  const isDrillLaw = entry.guideId === 'drill:law';
+                  const isDrillPhysics = entry.guideId === 'drill:physics';
                   const targetQuestion = isQuestionEntry
                     ? questions.find((q) => `question:${q.id}` === entry.guideId)
                     : undefined;
-                  const targetGuide = isQuestionEntry
-                    ? targetQuestion?.guideId
-                      ? guides.find((g) => g.id === targetQuestion.guideId)
-                      : undefined
-                    : guides.find((g) => g.id === entry.guideId);
+                  const targetGuide =
+                    isQuestionEntry || isDrillLaw || isDrillPhysics
+                      ? targetQuestion?.guideId
+                        ? guides.find((g) => g.id === targetQuestion.guideId)
+                        : undefined
+                      : guides.find((g) => g.id === entry.guideId);
                   const isOpen = openQaId === entry.id;
                   return (
                     <div
@@ -1026,7 +1034,15 @@ function StudyGuideView({
                         >
                           <div className="flex-1 min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {isQuestionEntry && targetQuestion ? (
+                              {isDrillLaw ? (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                                  計算ドリル（法令）
+                                </span>
+                              ) : isDrillPhysics ? (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">
+                                  計算ドリル（物理化学）
+                                </span>
+                              ) : isQuestionEntry && targetQuestion ? (
                                 <span
                                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                     SUBJECT_META[targetQuestion.subject].badgeClass
@@ -1230,7 +1246,15 @@ function StudyGuideView({
   );
 }
 
-function CalcDrillHub() {
+function CalcDrillHub({
+  aiQaHistory,
+  onAddAiQaEntry,
+  onDeleteAiQaEntry,
+}: {
+  aiQaHistory: AiQaEntry[];
+  onAddAiQaEntry: (guideId: string, question: string, answer: string) => void;
+  onDeleteAiQaEntry: (id: string) => void;
+}) {
   const [drillTab, setDrillTab] = useState<'law' | 'physics'>('law');
   return (
     <div className="space-y-3">
@@ -1258,12 +1282,32 @@ function CalcDrillHub() {
           物理・化学の計算
         </button>
       </div>
-      {drillTab === 'law' ? <MultipleDrillView /> : <PhysicsCalcDrillView />}
+      {drillTab === 'law' ? (
+        <MultipleDrillView
+          entries={aiQaHistory.filter((e) => e.guideId === 'drill:law')}
+          onAddEntry={(q, a) => onAddAiQaEntry('drill:law', q, a)}
+          onDeleteEntry={onDeleteAiQaEntry}
+        />
+      ) : (
+        <PhysicsCalcDrillView
+          entries={aiQaHistory.filter((e) => e.guideId === 'drill:physics')}
+          onAddEntry={(q, a) => onAddAiQaEntry('drill:physics', q, a)}
+          onDeleteEntry={onDeleteAiQaEntry}
+        />
+      )}
     </div>
   );
 }
 
-function PhysicsCalcDrillView() {
+function PhysicsCalcDrillView({
+  entries,
+  onAddEntry,
+  onDeleteEntry,
+}: {
+  entries: AiQaEntry[];
+  onAddEntry: (question: string, answer: string) => void;
+  onDeleteEntry: (id: string) => void;
+}) {
   const [problem, setProblem] = useState<PhysicsCalcDrillProblem>(() => generatePhysicsCalcDrill());
   const [selected, setSelected] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
@@ -1391,6 +1435,24 @@ function PhysicsCalcDrillView() {
         </div>
       </article>
 
+      <DrillAiTutor
+        title={`物理・化学の計算（${problem.categoryLabel}）`}
+        subjectName="物理・化学"
+        problemId={problem.id}
+        answered={answered}
+        context={[
+          `分野: ${problem.categoryLabel}`,
+          `問題: ${problem.question}`,
+          `選択肢: ${problem.choices.join(' / ')}`,
+          answered
+            ? `正解: ${problem.choices[problem.answerIndex]}\n公式: ${problem.formula}\n解説: ${problem.explanation}`
+            : '※ユーザーはまだ解答前です。答えは伏せて、公式や式の立て方・ヒントを中心に説明してください。',
+        ].join('\n')}
+        entries={entries}
+        onAddEntry={onAddEntry}
+        onDeleteEntry={onDeleteEntry}
+      />
+
       {answered && (
         <button
           type="button"
@@ -1405,7 +1467,15 @@ function PhysicsCalcDrillView() {
   );
 }
 
-function MultipleDrillView() {
+function MultipleDrillView({
+  entries,
+  onAddEntry,
+  onDeleteEntry,
+}: {
+  entries: AiQaEntry[];
+  onAddEntry: (question: string, answer: string) => void;
+  onDeleteEntry: (id: string) => void;
+}) {
   const [problem, setProblem] = useState<MultipleDrillProblem>(() => generateMultipleProblem());
   const [selected, setSelected] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
@@ -1582,6 +1652,35 @@ function MultipleDrillView() {
           )}
         </div>
       </article>
+
+      <DrillAiTutor
+        title="指定数量の倍数計算ドリル（法令）"
+        subjectName="法令"
+        problemId={problem.id}
+        answered={answered}
+        context={[
+          '問題: 次の第4類危険物を同一の場所で貯蔵する場合、指定数量の合計は何倍か？',
+          ...problem.items.map(
+            (item) =>
+              `- ${item.substance.name}（${item.substance.category}${
+                item.substance.solubility !== '—' ? `・${item.substance.solubility}` : ''
+              }）: ${item.amount.toLocaleString()}L`
+          ),
+          `選択肢: ${problem.choices.map((c) => formatMultiple(c)).join(' / ')}`,
+          answered
+            ? [
+                `正解: ${formatMultiple(problem.answer)}`,
+                ...problem.items.map(
+                  (item) =>
+                    `途中式: ${item.substance.name} ${item.amount.toLocaleString()}L ÷ ${item.substance.designatedQuantity.toLocaleString()}L = ${item.multiple}倍`
+                ),
+              ].join('\n')
+            : '※ユーザーはまだ解答前です。答えの合計倍数は伏せて、各品目の指定数量や計算の立て方を説明してください。',
+        ].join('\n')}
+        entries={entries}
+        onAddEntry={onAddEntry}
+        onDeleteEntry={onDeleteEntry}
+      />
 
       {answered && (
         <button

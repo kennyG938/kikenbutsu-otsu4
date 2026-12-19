@@ -282,8 +282,8 @@ export function QuestionCard({
         )}
       </article>
 
-      {/* AIに質問（解答後に表示） */}
-      {answered && onAddAiQaEntry && onDeleteAiQaEntry && (
+      {/* AIに質問（解答前からいつでも利用・過去Q&A再確認可） */}
+      {onAddAiQaEntry && onDeleteAiQaEntry && (
         <QuestionAiTutor
           question={question}
           selectedChoice={selectedChoice}
